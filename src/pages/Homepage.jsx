@@ -12,25 +12,37 @@ const ORBS = [
     name: "Instagram",
     handle: "@faerie.smut",
     href: "https://instagram.com/faerie.smut",
-    x: "22%", y: "32%", size: "15rem", drift: "11s", delay: "0s",
+    x: "16%", y: "30%", size: "15rem", drift: "11s", delay: "0s",
+  },
+  {
+    name: "Spells Gone Wrong",
+    handle: "films",
+    href: "https://spellsgonewrong.com",
+    x: "49%", y: "32%", size: "16rem", drift: "14s", delay: "-5s",
   },
   {
     name: "Goodreads",
     handle: "cody nixon",
     href: "https://www.goodreads.com/user/show/140371366-cody-nixon",
-    x: "70%", y: "26%", size: "13rem", drift: "13s", delay: "-4s",
+    x: "82%", y: "30%", size: "13rem", drift: "13s", delay: "-4s",
   },
   {
     name: "Fable",
     handle: "faeriesmut",
     href: "https://fable.co/fabler/faeriesmut-135289789263",
-    x: "40%", y: "74%", size: "12rem", drift: "12s", delay: "-7s",
+    x: "30%", y: "76%", size: "12rem", drift: "12s", delay: "-7s",
+  },
+  {
+    name: "Instagram",
+    handle: "@feignedpoet",
+    href: "https://instagram.com/feignedpoet",
+    x: "60%", y: "70%", size: "13rem", drift: "15s", delay: "-9s",
   },
   {
     name: "TikTok",
     handle: "@faerie.smut",
     href: "https://www.tiktok.com/@faerie.smut",
-    x: "80%", y: "70%", size: "11rem", drift: "10s", delay: "-2s",
+    x: "86%", y: "80%", size: "11rem", drift: "10s", delay: "-2s",
   },
 ];
 
@@ -108,7 +120,7 @@ export default function Homepage() {
         <ul className={styles.orbField}>
           {ORBS.map((orb) => (
             <li
-              key={orb.name}
+              key={orb.href}
               className={styles.orbSlot}
               style={{
                 "--x": orb.x,
