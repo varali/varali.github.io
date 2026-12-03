@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { useLocation } from "react-router-dom";
 import styles from "./PageNav.module.css";
 import Logo from "./Logo";
+import { SHOW_REVIEWS } from "../config";
 
 function PageNav() {
   const { pathname } = useLocation();
@@ -36,7 +37,7 @@ function PageNav() {
         <Logo />
         <ul className={styles.desktopLinks}>
           <li><a href={link("about")}>About</a></li>
-          <li><a href={link("reviews")}>Reviews</a></li>
+          {SHOW_REVIEWS && <li><a href={link("reviews")}>Reviews</a></li>}
           <li><a href={link("projects")}>Projects</a></li>
           <li>
             <a href="/scriptorium" className={styles.scriptoriumLink}>
@@ -76,11 +77,13 @@ function PageNav() {
               About
             </a>
           </li>
-          <li>
-            <a href={link("reviews")} onClick={() => setMenuOpen(false)}>
-              Reviews
-            </a>
-          </li>
+          {SHOW_REVIEWS && (
+            <li>
+              <a href={link("reviews")} onClick={() => setMenuOpen(false)}>
+                Reviews
+              </a>
+            </li>
+          )}
           <li>
             <a href={link("projects")} onClick={() => setMenuOpen(false)}>
               Projects

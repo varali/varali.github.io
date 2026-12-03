@@ -4,6 +4,7 @@ import styles from "./Homepage.module.css";
 import PageNav from "../components/PageNav";
 import ReviewCard from "../components/ReviewCard";
 import { recentReviews } from "../data/reviews";
+import { SHOW_REVIEWS } from "../config";
 
 // Floating links in the About section. x/y are the orb's center within the
 // field (percent), size is the diameter, drift is how long one float takes.
@@ -145,29 +146,31 @@ export default function Homepage() {
         </ul>
       </section>
 
-      <section className={styles.reviewsTeaser} id="reviews">
-        <div className={styles.sectionHeader}>
-          <div>
-            <span className={styles.sectionEyebrow}>✦ the spellbook</span>
-            <h2 className={styles.sectionHeading}>
-              recent <em>reviews</em>
-            </h2>
+      {SHOW_REVIEWS && (
+        <section className={styles.reviewsTeaser} id="reviews">
+          <div className={styles.sectionHeader}>
+            <div>
+              <span className={styles.sectionEyebrow}>✦ the spellbook</span>
+              <h2 className={styles.sectionHeading}>
+                recent <em>reviews</em>
+              </h2>
+            </div>
+            <Link to="/reviews" className={styles.seeAll}>
+              see all reviews →
+            </Link>
           </div>
-          <Link to="/reviews" className={styles.seeAll}>
-            see all reviews →
-          </Link>
-        </div>
 
-        {recentReviews.length === 0 ? (
-          <p className={styles.reviewsEmpty}>reviews coming soon.</p>
-        ) : (
-          <div className={styles.reviewsGrid}>
-            {recentReviews.map((review) => (
-              <ReviewCard key={review.title} review={review} />
-            ))}
-          </div>
-        )}
-      </section>
+          {recentReviews.length === 0 ? (
+            <p className={styles.reviewsEmpty}>reviews coming soon.</p>
+          ) : (
+            <div className={styles.reviewsGrid}>
+              {recentReviews.map((review) => (
+                <ReviewCard key={review.title} review={review} />
+              ))}
+            </div>
+          )}
+        </section>
+      )}
 
       <section className={styles.projects} id="projects">
         <div className={styles.sectionHeader}>
