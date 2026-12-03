@@ -76,6 +76,44 @@ function formatHeading(date) {
   });
 }
 
+function nextDayKey(key) {
+  const d = dateFromKey(key);
+  d.setDate(d.getDate() + 1);
+  return dateKey(d);
+}
+
+// Text box under "Plan tomorrow's outfit". Saves when you press Enter or
+// leave the box; shows the saved value whenever you're not typing in it.
+function OutfitInput({ value, onSave }) {
+  const [draft, setDraft] = useState(value);
+  const [focused, setFocused] = useState(false);
+  return (
+    <input
+      type="text"
+      className={styles.outfitInput}
+      placeholder="tomorrow's outfit…"
+      aria-label="Tomorrow's outfit"
+      value={focused ? draft : value}
+      onFocus={() => {
+        setDraft(value);
+        setFocused(true);
+      }}
+      onChange={(e) => setDraft(e.target.value)}
+      onBlur={() => {
+        setFocused(false);
+        if (draft.trim() !== value) onSave(draft.trim());
+      }}
+      onKeyDown={(e) => {
+        if (e.key === "Enter") e.currentTarget.blur();
+        if (e.key === "Escape") {
+          setDraft(value);
+          e.currentTarget.blur();
+        }
+      }}
+    />
+  );
+}
+
 // ── Page ──────────────────────────────────────────────────────────────
 
 export default function Schedule({ onLogout }) {
@@ -83,6 +121,7 @@ export default function Schedule({ onLogout }) {
   const [checked, setChecked] = useState(() => loadChecked(dateKey()));
   const [peekIndex, setPeekIndex] = useState(null); // null = today
   const [openOverrides, setOpenOverrides] = useState({});
+  const [notes, setNotes] = useState(() => gistSync.loadNotes());
 
   const todayRef = useRef(todayKey);
 
@@ -109,12 +148,15 @@ export default function Schedule({ onLogout }) {
       do {
         syncAgain.current = false;
         const day = todayRef.current;
-        const ids = await gistSync.sync(day);
+        const result = await gistSync.sync(day);
         if (day === todayRef.current) {
-          const next = gistSync.withPending(day, ids);
+          const next = gistSync.withPending(day, result.ids);
           setChecked(next);
           saveChecked(day, next);
         }
+        const nextNotes = gistSync.notesWithPending(result.notes);
+        setNotes(nextNotes);
+        gistSync.saveNotes(nextNotes);
       } while (syncAgain.current);
       setSyncStatus(gistSync.hasPending() ? "syncing" : "synced");
       setSyncMessage("");
@@ -183,10 +225,29 @@ export default function Schedule({ onLogout }) {
     saveChecked(todayKey, next);
     if (gistSync.isConfigured()) {
       gistSync.queueToggle(todayKey, id, nowChecked);
-      setSyncStatus("syncing");
-      clearTimeout(pushTimer.current);
-      pushTimer.current = setTimeout(runSync, 700);
+      schedulePush();
     }
+    return next;
+  }
+
+  function schedulePush() {
+    setSyncStatus("syncing");
+    clearTimeout(pushTimer.current);
+    pushTimer.current = setTimeout(runSync, 700);
+  }
+
+  const tomorrowKey = nextDayKey(todayKey);
+
+  function saveOutfit(planItemId, value) {
+    const next = gistSync.setNote(notes, tomorrowKey, "outfit", value);
+    setNotes(next);
+    gistSync.saveNotes(next);
+    if (gistSync.isConfigured()) {
+      gistSync.queueNote(tomorrowKey, "outfit", value);
+      schedulePush();
+    }
+    // Planning the outfit counts as doing the task.
+    if (value && !checked.has(planItemId)) toggle(planItemId);
   }
 
   async function handleConnect(e) {
@@ -196,11 +257,20 @@ export default function Schedule({ onLogout }) {
     setSyncMessage("");
     // Anything already checked on this device today joins the shared list.
     checked.forEach((id) => gistSync.queueToggle(todayKey, id, true));
+    Object.entries(notes).forEach(([day, dayNotes]) => {
+      if (day < todayKey) return;
+      Object.entries(dayNotes).forEach(([key, value]) =>
+        gistSync.queueNote(day, key, value)
+      );
+    });
     try {
-      const ids = await gistSync.connect(tokenInput, todayKey);
-      const next = gistSync.withPending(todayKey, ids);
+      const result = await gistSync.connect(tokenInput, todayKey);
+      const next = gistSync.withPending(todayKey, result.ids);
       setChecked(next);
       saveChecked(todayKey, next);
+      const nextNotes = gistSync.notesWithPending(result.notes);
+      setNotes(nextNotes);
+      gistSync.saveNotes(nextNotes);
       setTokenInput("");
       setSyncPanelOpen(false);
       setSyncStatus("synced");
@@ -235,6 +305,9 @@ export default function Schedule({ onLogout }) {
   const todayIndex = todayDate.getDay();
   const isPeeking = peekIndex !== null && peekIndex !== todayIndex;
   const day = isPeeking ? WEEK[peekIndex] : today;
+
+  const todayOutfit = gistSync.getNote(notes, todayKey, "outfit");
+  const tomorrowOutfit = gistSync.getNote(notes, tomorrowKey, "outfit");
 
   const allItems = day.sections.flatMap((s) => s.items);
   const doneCount = isPeeking ? 0 : allItems.filter((i) => checked.has(i.id)).length;
@@ -422,8 +495,19 @@ export default function Schedule({ onLogout }) {
                             aria-hidden="true"
                           />
                           <span className={styles.timeTag}>{item.time || ""}</span>
-                          <span className={styles.itemText}>{item.text}</span>
+                          <span className={styles.itemText}>
+                            {item.text}
+                            {item.outfit === "wear" && todayOutfit && (
+                              <span className={styles.outfitNote}>{todayOutfit}</span>
+                            )}
+                          </span>
                         </button>
+                        {item.outfit === "plan" && (
+                          <OutfitInput
+                            value={tomorrowOutfit}
+                            onSave={(value) => saveOutfit(item.id, value)}
+                          />
+                        )}
                       </li>
                     );
                   })}

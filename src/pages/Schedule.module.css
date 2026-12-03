@@ -504,3 +504,51 @@
 .syncConnect:hover {
   background-color: rgba(140, 122, 160, 0.12);
 }
+
+/* ── Outfit planning ─────────────────────────────────────── */
+
+.outfitInput {
+  display: block;
+  /* line up with the item text: padding + checkbox + time column + gaps */
+  --indent: 10.4rem;
+  width: calc(100% - var(--indent) - 1.2rem);
+  margin: 0 1.2rem 1.4rem var(--indent);
+  background-color: var(--color-forest--mid);
+  border: 1px solid var(--color-border);
+  color: var(--color-text--primary);
+  font-family: var(--font-serif);
+  font-size: 1.5rem;
+  font-weight: 300;
+  padding: 0.8rem 1.2rem;
+  transition: border-color 0.2s;
+}
+
+.outfitInput::placeholder {
+  color: var(--color-text--faint);
+  font-style: italic;
+}
+
+.outfitInput:focus {
+  outline: none;
+  border-color: var(--color-purple--soft);
+}
+
+.outfitNote {
+  display: block;
+  margin-top: 0.4rem;
+  font-size: 1.4rem;
+  font-style: italic;
+  color: var(--color-purple--soft);
+}
+
+.outfitNote::before {
+  content: "✦ ";
+  font-style: normal;
+}
+
+@media (max-width: 600px) {
+  .outfitInput {
+    --indent: 8.6rem;
+    width: calc(100% - var(--indent) - 0.8rem);
+  }
+}

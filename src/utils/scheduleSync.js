@@ -1,7 +1,11 @@
 // Syncs schedule checkmarks across devices through a secret GitHub gist.
 //
 // The gist holds one JSON file:
-//   { "days": { "2026-12-02": ["item-id", ...] }, "updated": "<iso time>" }
+//   {
+//     "days":  { "2026-12-02": ["item-id", ...] },
+//     "notes": { "2026-12-03": { "outfit": "black knit + wide-leg jeans" } },
+//     "updated": "<iso time>"
+//   }
 //
 // Each device keeps its own copy in localStorage (see Schedule.jsx) and a
 // queue of pending toggles. When it syncs, it fetches the gist, replays the
@@ -14,6 +18,7 @@
 const TOKEN_KEY = "fp_gist_token";
 const GIST_ID_KEY = "fp_gist_id";
 const PENDING_KEY = "fp_schedule_pending";
+const NOTES_KEY = "fp_schedule_notes";
 const FILE_NAME = "fp-schedule.json";
 const KEEP_DAYS = 7;
 const API = "https://api.github.com";
@@ -72,6 +77,55 @@ export function queueToggle(day, id, checked) {
   savePending([...loadPending(), { day, id, checked }]);
 }
 
+export function queueNote(day, key, value) {
+  savePending([...loadPending(), { kind: "note", day, key, value }]);
+}
+
+// ── Notes (e.g. tomorrow's outfit), kept per date on this device ─────
+
+export function loadNotes() {
+  try {
+    const notes = JSON.parse(read(NOTES_KEY) || "{}");
+    return notes && typeof notes === "object" ? notes : {};
+  } catch {
+    return {};
+  }
+}
+
+export function saveNotes(notes) {
+  write(NOTES_KEY, JSON.stringify(pruneDays(notes, "")));
+}
+
+export function getNote(notes, day, key) {
+  return notes?.[day]?.[key] || "";
+}
+
+export function setNote(notes, day, key, value) {
+  const dayNotes = { ...(notes[day] || {}) };
+  if (value) dayNotes[key] = value;
+  else delete dayNotes[key];
+  const next = { ...notes };
+  if (Object.keys(dayNotes).length) next[day] = dayNotes;
+  else delete next[day];
+  return next;
+}
+
+function applyOps(days, notes, ops) {
+  const nextDays = { ...days };
+  let nextNotes = { ...notes };
+  for (const op of ops) {
+    if (op.kind === "note") {
+      nextNotes = setNote(nextNotes, op.day, op.key, op.value);
+    } else {
+      const set = new Set(nextDays[op.day] || []);
+      if (op.checked) set.add(op.id);
+      else set.delete(op.id);
+      nextDays[op.day] = [...set];
+    }
+  }
+  return { days: nextDays, notes: nextNotes };
+}
+
 export function hasPending() {
   return loadPending().length > 0;
 }
@@ -81,7 +135,7 @@ export function hasPending() {
 export function withPending(day, ids) {
   const set = new Set(ids);
   for (const op of loadPending()) {
-    if (op.day !== day) continue;
+    if (op.day !== day || op.kind === "note") continue;
     if (op.checked) set.add(op.id);
     else set.delete(op.id);
   }
@@ -120,14 +174,24 @@ async function api(path, { method = "GET", body, token } = {}) {
   return res.json();
 }
 
+// Replay queued note edits on top of notes from the gist.
+export function notesWithPending(notes) {
+  const notesOnly = loadPending().filter((op) => op.kind === "note");
+  return applyOps({}, notes, notesOnly).notes;
+}
+
 function parseFile(gist) {
   const file = gist?.files?.[FILE_NAME];
-  if (!file) return { days: {} };
+  if (!file) return { days: {}, notes: {} };
   try {
     const data = JSON.parse(file.content || "{}");
-    return { days: data.days && typeof data.days === "object" ? data.days : {} };
+    const isObj = (v) => v && typeof v === "object";
+    return {
+      days: isObj(data.days) ? data.days : {},
+      notes: isObj(data.notes) ? data.notes : {},
+    };
   } catch {
-    return { days: {} };
+    return { days: {}, notes: {} };
   }
 }
 
@@ -165,6 +229,8 @@ async function findOrCreateGist(token) {
 }
 
 function pruneDays(days, todayKey) {
+  // Works for both checkmarks and notes: drops dates older than KEEP_DAYS,
+  // keeps today and anything in the future (like tomorrow's outfit).
   const cutoff = new Date();
   cutoff.setDate(cutoff.getDate() - KEEP_DAYS);
   const y = cutoff.getFullYear();
@@ -178,28 +244,23 @@ function pruneDays(days, todayKey) {
   return kept;
 }
 
-// Pull the latest checkmarks, push any pending toggles, and return the
-// up-to-date list of checked ids for `todayKey`.
+// Pull the latest checkmarks and notes, push any pending changes, and return
+// { ids: checked ids for `todayKey`, notes: all notes }.
 export async function sync(todayKey) {
   const token = getToken();
   if (!token) throw new SyncError("Sync isn't set up", "auth");
 
   const gist = await findOrCreateGist(token);
-  const { days } = parseFile(gist);
+  const remote = parseFile(gist);
   const pending = loadPending();
 
   if (pending.length === 0) {
-    return days[todayKey] || [];
+    return { ids: remote.days[todayKey] || [], notes: remote.notes };
   }
 
-  const merged = { ...days };
-  for (const { day, id, checked } of pending) {
-    const set = new Set(merged[day] || []);
-    if (checked) set.add(id);
-    else set.delete(id);
-    merged[day] = [...set];
-  }
-  const next = pruneDays(merged, todayKey);
+  const merged = applyOps(remote.days, remote.notes, pending);
+  const days = pruneDays(merged.days, todayKey);
+  const notes = pruneDays(merged.notes, todayKey);
 
   await api(`/gists/${gist.id}`, {
     method: "PATCH",
@@ -207,15 +268,19 @@ export async function sync(todayKey) {
     body: {
       files: {
         [FILE_NAME]: {
-          content: JSON.stringify({ days: next, updated: new Date().toISOString() }, null, 2),
+          content: JSON.stringify(
+            { days, notes, updated: new Date().toISOString() },
+            null,
+            2
+          ),
         },
       },
     },
   });
 
-  // Only clear what we just wrote; taps made during the request stay queued.
+  // Only clear what we just wrote; changes made during the request stay queued.
   savePending(loadPending().slice(pending.length));
-  return next[todayKey] || [];
+  return { ids: days[todayKey] || [], notes };
 }
 
 // Save a token after checking it works. Resolves to today's checked ids.
