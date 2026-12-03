@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { useLocation } from "react-router-dom";
 import styles from "./Scriptorium.module.css";
 
-const GOOGLE_FORM_URL = "https://forms.google.com/YOUR_FORM_URL_HERE";
+const GOOGLE_FORM_URL = "https://docs.google.com/forms/d/e/1FAIpQLSfa8vDjyFq45H0FQxmsp0i3kPHhkPjQ9WV3laDp9IUa5TQ2Mg/viewform";
 
 function ScriptoriumNav() {
   const { pathname } = useLocation();
