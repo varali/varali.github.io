@@ -72,14 +72,6 @@ export default function Homepage() {
         <div className={styles.divider}>✦</div>
 
         <blockquote className={styles.quote}>{quote}</blockquote>
-
-        <div className={styles.tags}>
-          <span className={styles.tag}>iOS SDK</span>
-          <span className={styles.tag}>AR Navigation</span>
-          <span className={styles.tag}>Romantasy</span>
-          <span className={styles.tag}>Bookstagram</span>
-          <span className={styles.tag}>@feignedpoet</span>
-        </div>
       </section>
 
       <section className={styles.about} id="about">
