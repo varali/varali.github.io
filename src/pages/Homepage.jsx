@@ -5,6 +5,35 @@ import PageNav from "../components/PageNav";
 import ReviewCard from "../components/ReviewCard";
 import { recentReviews } from "../data/reviews";
 
+// Floating links in the About section. x/y are the orb's center within the
+// field (percent), size is the diameter, drift is how long one float takes.
+const ORBS = [
+  {
+    name: "Instagram",
+    handle: "@faerie.smut",
+    href: "https://instagram.com/faerie.smut",
+    x: "22%", y: "32%", size: "15rem", drift: "11s", delay: "0s",
+  },
+  {
+    name: "Goodreads",
+    handle: "cody nixon",
+    href: "https://www.goodreads.com/user/show/140371366-cody-nixon",
+    x: "70%", y: "26%", size: "13rem", drift: "13s", delay: "-4s",
+  },
+  {
+    name: "Fable",
+    handle: "faeriesmut",
+    href: "https://fable.co/fabler/faeriesmut-135289789263",
+    x: "40%", y: "74%", size: "12rem", drift: "12s", delay: "-7s",
+  },
+  {
+    name: "TikTok",
+    handle: "@faerie.smut",
+    href: "https://www.tiktok.com/@faerie.smut",
+    x: "80%", y: "70%", size: "11rem", drift: "10s", delay: "-2s",
+  },
+];
+
 const stoicQuotes = [
   "Never let the future disturb you. You will meet it, if you have to, with the same weapons of reason which today arm you against the present. -Marcus Aurelius",
   "Waste no more time arguing about what a good man should be. Be one. -Marcus Aurelius",
@@ -74,79 +103,34 @@ export default function Homepage() {
         <blockquote className={styles.quote}>{quote}</blockquote>
       </section>
 
-      <section className={styles.about} id="about">
-        <div className={styles.aboutImage}>
-          <div className={styles.imagePlaceholder}>
-            <span className={styles.imagePlaceholderGlyph}>✦</span>
-          </div>
-        </div>
-        <div className={styles.aboutContent}>
-          <span className={styles.sectionEyebrow}>✦ about</span>
-          <h2 className={styles.sectionHeading}>
-            who conjures <em>here</em>
-          </h2>
-          <div className={styles.aboutText}>
-            <p>
-              I&apos;m Cody — a senior mobile developer by day and a romantasy
-              reader by night, living somewhere in the overlap between clean
-              code and chaotic fiction.
-            </p>
-            <p>
-              On the dev side, I work on indoor navigation, IoT systems, and
-              consumer electronics — building the kind of invisible
-              infrastructure that makes apps accessible and speak every
-              language.
-            </p>
-            <p>
-              On the reading side, I run{" "}
+      <section className={styles.about} id="about" aria-label="Find me elsewhere">
+        <span className={styles.sectionEyebrow}>✦ find me elsewhere ✦</span>
+        <ul className={styles.orbField}>
+          {ORBS.map((orb) => (
+            <li
+              key={orb.name}
+              className={styles.orbSlot}
+              style={{
+                "--x": orb.x,
+                "--y": orb.y,
+                "--size": orb.size,
+                "--drift": orb.drift,
+                "--delay": orb.delay,
+              }}
+            >
               <a
-                href="https://instagram.com/faerie.smut"
+                href={orb.href}
                 target="_blank"
                 rel="noreferrer"
-                className={styles.aboutLink}
+                className={styles.orb}
+                aria-label={`${orb.name} (${orb.handle})`}
               >
-                @faerie.smut
-              </a>{" "}
-              — a bookstagram and content hub for romantasy lovers with taste.
-              I post reviews, memes, and the occasional unhinged take on books
-              that wrecked me. You can also find me on{" "}
-              <a
-                href="https://www.tiktok.com/@faerie.smut"
-                target="_blank"
-                rel="noreferrer"
-                className={styles.aboutLink}
-              >
-                TikTok
+                <span className={styles.orbName}>{orb.name}</span>
+                <span className={styles.orbHandle}>{orb.handle}</span>
               </a>
-              ,{" "}
-              <a
-                href="https://fable.co/fabler/faeriesmut-135289789263?tab=stats&period_type=year"
-                target="_blank"
-                rel="noreferrer"
-                className={styles.aboutLink}
-              >
-                Fable
-              </a>
-              , and{" "}
-              <a
-                href="https://www.goodreads.com/user/show/140371366-cody-nixon"
-                target="_blank"
-                rel="noreferrer"
-                className={styles.aboutLink}
-              >
-                Goodreads
-              </a>
-              .
-            </p>
-            <p>
-              When I&apos;m not writing code or consuming books at an
-              irresponsible rate, I&apos;m out skating, on a very long walk
-              with no particular destination, crocheting something I&apos;ll
-              probably never finish, or writing bad poetry. My cat remains
-              unimpressed by all of it.
-            </p>
-          </div>
-        </div>
+            </li>
+          ))}
+        </ul>
       </section>
 
       <section className={styles.reviewsTeaser} id="reviews">
