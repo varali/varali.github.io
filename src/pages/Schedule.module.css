@@ -394,3 +394,113 @@
     font-size: 1.5rem;
   }
 }
+
+/* ── Sync ────────────────────────────────────────────────── */
+
+.syncBar {
+  display: flex;
+  align-items: center;
+  gap: 1.2rem;
+  flex-wrap: wrap;
+  margin: -2rem 0 2rem;
+}
+
+.syncBtn {
+  font-family: var(--font-mono);
+  font-size: 1.05rem;
+  font-weight: 300;
+  letter-spacing: 0.1em;
+  background: none;
+  border: none;
+  padding: 0.4rem 0;
+  cursor: pointer;
+  color: var(--color-text--faint);
+  transition: color 0.2s;
+}
+
+.syncBtn:hover {
+  color: var(--color-text--muted);
+}
+
+.sync_synced {
+  color: var(--color-purple--soft);
+}
+
+.sync_error {
+  color: #c08a8a;
+}
+
+.syncMessage {
+  font-family: var(--font-mono);
+  font-size: 1.05rem;
+  font-weight: 300;
+  color: var(--color-text--faint);
+}
+
+.syncPanel {
+  border: 1px solid var(--color-border);
+  background-color: var(--color-forest--mid);
+  padding: 1.6rem 1.8rem;
+  margin-bottom: 2.4rem;
+  font-family: var(--font-serif);
+  font-size: 1.5rem;
+  font-weight: 300;
+  line-height: 1.5;
+  color: var(--color-text--muted);
+}
+
+.syncPanel p + p,
+.syncPanel p + .syncForm,
+.syncPanel .syncForm + .syncMessage {
+  margin-top: 1rem;
+}
+
+.syncPanel a {
+  color: var(--color-purple--soft);
+}
+
+.syncPanel code {
+  font-family: var(--font-mono);
+  font-size: 1.2rem;
+  color: var(--color-text--primary);
+}
+
+.syncForm {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.syncInput {
+  flex: 1;
+  min-width: 16rem;
+  background-color: var(--color-forest--deep);
+  border: 1px solid var(--color-border);
+  color: var(--color-text--primary);
+  font-family: var(--font-mono);
+  font-size: 1.3rem;
+  padding: 0.9rem 1.2rem;
+}
+
+.syncInput:focus {
+  outline: none;
+  border-color: var(--color-purple--soft);
+}
+
+.syncConnect {
+  font-family: var(--font-mono);
+  font-size: 1.1rem;
+  font-weight: 300;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  color: var(--color-text--primary);
+  background: none;
+  border: 1px solid var(--color-purple--soft);
+  padding: 0.9rem 1.6rem;
+  cursor: pointer;
+}
+
+.syncConnect:hover {
+  background-color: rgba(140, 122, 160, 0.12);
+}

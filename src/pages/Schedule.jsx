@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { Link } from "react-router-dom";
 import {
   WEEK,
@@ -7,6 +7,7 @@ import {
   MOVEMENT_GOAL,
   MINIMUM_DAY,
 } from "../data/schedule";
+import * as gistSync from "../utils/scheduleSync";
 import styles from "./Schedule.module.css";
 
 const KEY_PREFIX = "fp_schedule_";
@@ -85,30 +86,89 @@ export default function Schedule({ onLogout }) {
 
   const todayRef = useRef(todayKey);
 
-  // Roll over at midnight: check on focus, when the tab becomes visible,
-  // and once a minute.
+  // ── Cross-device sync (secret GitHub gist) ──
+  const [syncStatus, setSyncStatus] = useState(() =>
+    gistSync.isConfigured() ? "syncing" : "off"
+  ); // off | syncing | synced | offline | error
+  const [syncMessage, setSyncMessage] = useState("");
+  const [syncPanelOpen, setSyncPanelOpen] = useState(false);
+  const [tokenInput, setTokenInput] = useState("");
+  const syncing = useRef(false);
+  const syncAgain = useRef(false);
+  const pushTimer = useRef(null);
+
+  const runSync = useCallback(async () => {
+    if (!gistSync.isConfigured()) return;
+    if (syncing.current) {
+      syncAgain.current = true;
+      return;
+    }
+    syncing.current = true;
+    setSyncStatus("syncing");
+    try {
+      do {
+        syncAgain.current = false;
+        const day = todayRef.current;
+        const ids = await gistSync.sync(day);
+        if (day === todayRef.current) {
+          const next = gistSync.withPending(day, ids);
+          setChecked(next);
+          saveChecked(day, next);
+        }
+      } while (syncAgain.current);
+      setSyncStatus(gistSync.hasPending() ? "syncing" : "synced");
+      setSyncMessage("");
+    } catch (err) {
+      if (err.kind === "network") {
+        setSyncStatus("offline");
+        setSyncMessage("Offline. Your taps are saved here and will sync later.");
+      } else {
+        setSyncStatus("error");
+        setSyncMessage(err.message);
+      }
+    } finally {
+      syncing.current = false;
+    }
+  }, []);
+
+  // Roll over at midnight, and pull the latest checkmarks whenever the page
+  // comes back into view, plus every couple of minutes while it's open.
   useEffect(() => {
     const check = () => {
       const now = dateKey();
-      if (todayRef.current === now) return;
-      todayRef.current = now;
-      setTodayKey(now);
-      setChecked(loadChecked(now));
-      setPeekIndex(null);
-      setOpenOverrides({});
+      if (todayRef.current !== now) {
+        todayRef.current = now;
+        setTodayKey(now);
+        setChecked(loadChecked(now));
+        setPeekIndex(null);
+        setOpenOverrides({});
+      }
+    };
+    const refresh = () => {
+      check();
+      runSync();
     };
     const onVisible = () => {
-      if (document.visibilityState === "visible") check();
+      if (document.visibilityState === "visible") refresh();
     };
-    const timer = setInterval(check, 60 * 1000);
+    let ticks = 0;
+    const timer = setInterval(() => {
+      check();
+      ticks += 1;
+      if (ticks % 2 === 0 && document.visibilityState === "visible") runSync();
+    }, 60 * 1000);
     document.addEventListener("visibilitychange", onVisible);
-    window.addEventListener("focus", check);
+    window.addEventListener("focus", refresh);
+    window.addEventListener("online", refresh);
+    runSync();
     return () => {
       clearInterval(timer);
+      clearTimeout(pushTimer.current);
       document.removeEventListener("visibilitychange", onVisible);
-      window.removeEventListener("focus", check);
+      window.removeEventListener("focus", refresh);
+      window.removeEventListener("online", refresh);
     };
-  }, []);
+  }, [runSync]);
 
   useEffect(() => {
     cleanupOldKeys(todayKey);
@@ -116,11 +176,59 @@ export default function Schedule({ onLogout }) {
 
   function toggle(id) {
     const next = new Set(checked);
-    if (next.has(id)) next.delete(id);
-    else next.add(id);
+    const nowChecked = !next.has(id);
+    if (nowChecked) next.add(id);
+    else next.delete(id);
     setChecked(next);
     saveChecked(todayKey, next);
+    if (gistSync.isConfigured()) {
+      gistSync.queueToggle(todayKey, id, nowChecked);
+      setSyncStatus("syncing");
+      clearTimeout(pushTimer.current);
+      pushTimer.current = setTimeout(runSync, 700);
+    }
   }
+
+  async function handleConnect(e) {
+    e.preventDefault();
+    if (!tokenInput.trim()) return;
+    setSyncStatus("syncing");
+    setSyncMessage("");
+    // Anything already checked on this device today joins the shared list.
+    checked.forEach((id) => gistSync.queueToggle(todayKey, id, true));
+    try {
+      const ids = await gistSync.connect(tokenInput, todayKey);
+      const next = gistSync.withPending(todayKey, ids);
+      setChecked(next);
+      saveChecked(todayKey, next);
+      setTokenInput("");
+      setSyncPanelOpen(false);
+      setSyncStatus("synced");
+    } catch (err) {
+      gistSync.disconnect();
+      setSyncStatus("off");
+      setSyncMessage(
+        err.kind === "auth"
+          ? "That token didn't work. Check that it has the gist scope."
+          : err.message
+      );
+    }
+  }
+
+  function handleDisconnect() {
+    gistSync.disconnect();
+    setSyncStatus("off");
+    setSyncMessage("");
+    setSyncPanelOpen(false);
+  }
+
+  const syncLabel = {
+    off: "sync: off",
+    syncing: "syncing…",
+    synced: "✓ synced",
+    offline: "offline · saved here",
+    error: "sync problem",
+  }[syncStatus];
 
   const todayDate = dateFromKey(todayKey);
   const today = scheduleFor(todayDate);
@@ -170,6 +278,69 @@ export default function Schedule({ onLogout }) {
             </p>
           )}
         </div>
+
+        <div className={styles.syncBar}>
+          <button
+            type="button"
+            className={`${styles.syncBtn} ${styles["sync_" + syncStatus]}`}
+            onClick={() => setSyncPanelOpen((o) => !o)}
+            aria-expanded={syncPanelOpen}
+          >
+            {syncLabel}
+          </button>
+          {syncMessage && !syncPanelOpen && (
+            <span className={styles.syncMessage}>{syncMessage}</span>
+          )}
+        </div>
+
+        {syncPanelOpen && (
+          <div className={styles.syncPanel}>
+            {syncStatus === "off" ? (
+              <form onSubmit={handleConnect}>
+                <p>
+                  Sync checkmarks between your devices through a secret GitHub
+                  gist. Paste a token with only the <code>gist</code> scope.
+                  It stays in this browser.
+                </p>
+                <p>
+                  <a href={gistSync.TOKEN_URL} target="_blank" rel="noreferrer">
+                    create a token on GitHub ↗
+                  </a>
+                </p>
+                <div className={styles.syncForm}>
+                  <input
+                    type="password"
+                    value={tokenInput}
+                    onChange={(e) => setTokenInput(e.target.value)}
+                    placeholder="ghp_…"
+                    autoComplete="off"
+                    className={styles.syncInput}
+                    aria-label="GitHub token"
+                  />
+                  <button type="submit" className={styles.syncConnect}>
+                    connect
+                  </button>
+                </div>
+                {syncMessage && <p className={styles.syncMessage}>{syncMessage}</p>}
+              </form>
+            ) : (
+              <div>
+                <p>
+                  Syncing through a secret gist on your GitHub account.
+                  {syncMessage ? ` ${syncMessage}` : ""}
+                </p>
+                <div className={styles.syncForm}>
+                  <button type="button" className={styles.syncConnect} onClick={runSync}>
+                    sync now
+                  </button>
+                  <button type="button" className={styles.inlineBtn} onClick={handleDisconnect}>
+                    turn off sync on this device
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
 
         <div className={styles.daySwitcher} role="tablist" aria-label="Peek at another day">
           {WEEK.map((d, i) => {
