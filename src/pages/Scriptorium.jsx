@@ -1,7 +1,6 @@
 import { useState, useEffect } from "react";
 import { useLocation } from "react-router-dom";
 import styles from "./Scriptorium.module.css";
-import Logo from "../components/Logo";
 
 const GOOGLE_FORM_URL = "https://forms.google.com/YOUR_FORM_URL_HERE";
 
@@ -169,7 +168,7 @@ export default function Scriptorium() {
           </h2>
           <div className={styles.aboutText}>
             <p>
-              Hi, I'm Cody — a lifelong reader, devoted bookstagrammer{" "}
+              Hi, I&apos;m Cody — a lifelong reader, devoted bookstagrammer{" "}
               <a
                 href="https://instagram.com/faerie.smut"
                 target="_blank"
@@ -178,16 +177,16 @@ export default function Scriptorium() {
               >
                 @faerie.smut
               </a>
-              , and a senior mobile developer by day. When I'm not shipping
-              code or losing myself in a new romantasy, I'm editing manuscripts
+              , and a senior mobile developer by day. When I&apos;m not shipping
+              code or losing myself in a new romantasy, I&apos;m editing manuscripts
               for indie authors who want their prose to shine.
             </p>
             <p>
               I bring an editorial eye shaped by thousands of hours of reading
               across genres, a structured and detail-oriented approach, and a
-              real love for the craft. I'm currently accepting submissions at
-              launch rates while I build my portfolio — so if you've been
-              looking for an editor who actually reads what you write, you're
+              real love for the craft. I&apos;m currently accepting submissions at
+              launch rates while I build my portfolio — so if you&apos;ve been
+              looking for an editor who actually reads what you write, you&apos;re
               in the right place.
             </p>
           </div>
@@ -201,7 +200,7 @@ export default function Scriptorium() {
             </div>
             <p className={styles.genreNote}>
               Open to most fiction — if your project falls outside these, reach out anyway.
-              I'll let you know honestly if it's a good fit.
+              I&apos;ll let you know honestly if it&apos;s a good fit.
             </p>
           </div>
         </div>
@@ -253,7 +252,7 @@ export default function Scriptorium() {
             <span className={styles.turnaroundLabel}>turnaround</span>
             <p className={styles.turnaroundText}>
               Turnaround depends on word count, service, and my current
-              schedule. When you submit an inquiry, I'll give you a realistic
+              schedule. When you submit an inquiry, I&apos;ll give you a realistic
               timeline based on your specifics. I take one project at a time
               so your manuscript gets my full attention.
             </p>
@@ -290,7 +289,7 @@ export default function Scriptorium() {
             ready to <em>begin?</em>
           </h2>
           <p className={styles.inquiryIntro}>
-            Fill out the inquiry form and I'll be in touch within 48 hours.
+            Fill out the inquiry form and I&apos;ll be in touch within 48 hours.
           </p>
           <a
             href={GOOGLE_FORM_URL}

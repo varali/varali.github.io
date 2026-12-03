@@ -13,12 +13,8 @@ function parseFrontMatter(raw) {
   return { meta, body: match[2].trim() };
 }
 
-function countEmoji(text, emoji) {
-  return (text.match(new RegExp(emoji, "g")) || []).length;
-}
-
 function extractStars(body) {
-  const match = body.match(/[⭐️]+/);
+  const match = body.match(/(?:⭐\uFE0F?)+/u);
   if (!match) return 0;
   return (match[0].match(/⭐️/g) || []).length;
 }
@@ -31,7 +27,7 @@ function extractSpice(body) {
 }
 
 function extractTropes(body) {
-  const ratingLine = body.search(/[⭐️]+/);
+  const ratingLine = body.search(/(?:⭐\uFE0F?)+/u);
   const qotdLine = body.search(/(?:💭❔)?QOTD:/);
   if (ratingLine === -1 || qotdLine === -1) return [];
 
@@ -51,7 +47,7 @@ function extractFirstLine(body) {
   const lines = body
     .split("\n")
     .map((l) => l.trim())
-    .filter((l) => l && !l.match(/^---/) && !l.match(/[🤎⭐️🌶️💭❔]/));
+    .filter((l) => l && !l.match(/^---/) && !l.match(/[🤎⭐🌶💭❔]/u));
   return lines[0] || "";
 }
 
@@ -82,7 +78,7 @@ function extractOptionalQuote(body) {
 
 function extractParagraphs(body) {
   const qotdIdx = body.search(/(?:💭❔)?QOTD:/);
-  const ratingIdx = body.search(/[⭐️]+/);
+  const ratingIdx = body.search(/(?:⭐\uFE0F?)+/u);
   const endIdx = ratingIdx !== -1 ? ratingIdx : qotdIdx !== -1 ? qotdIdx : body.length;
   const reviewSection = body.slice(0, endIdx);
 

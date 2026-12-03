@@ -8,7 +8,8 @@ export function useAuth() {
   );
 
   const login = useCallback((password) => {
-    if (password === import.meta.env.VITE_SECRET || password === "spell") {
+    const secret = import.meta.env.VITE_SECRET;
+    if (secret && password === secret) {
       sessionStorage.setItem(SESSION_KEY, "true");
       setIsAuthed(true);
       return true;

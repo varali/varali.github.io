@@ -28,7 +28,7 @@ function parseFrontMatter(raw) {
 }
 
 function extractStars(body) {
-  const match = body.match(/[⭐️]+/);
+  const match = body.match(/(?:⭐\uFE0F?)+/u);
   if (!match) return "";
   return match[0];
 }
@@ -41,7 +41,7 @@ function extractSpice(body) {
 }
 
 function extractTropes(body) {
-  const ratingIdx = body.search(/[⭐️]+/);
+  const ratingIdx = body.search(/(?:⭐\uFE0F?)+/u);
   const qotdIdx = body.search(/(?:💭❔)?QOTD:/);
   if (ratingIdx === -1 || qotdIdx === -1) return [];
   const between = body.slice(ratingIdx, qotdIdx);
@@ -57,7 +57,7 @@ function extractQOTD(body) {
 }
 
 function extractParagraphs(body) {
-  const ratingIdx = body.search(/[⭐️]+/);
+  const ratingIdx = body.search(/(?:⭐\uFE0F?)+/u);
   const endIdx = ratingIdx !== -1 ? ratingIdx : body.length;
   return body
     .slice(0, endIdx)
