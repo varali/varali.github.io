@@ -120,6 +120,8 @@ export default function Schedule({ onLogout }) {
   const [routine, setRoutine] = useState(() => normalizeRoutine(gistSync.loadRoutineCache()));
   const [editing, setEditing] = useState(false);
   const [importMessage, setImportMessage] = useState("");
+  const [firstSyncDone, setFirstSyncDone] = useState(false);
+  const fileInput = useRef(null);
 
   const todayRef = useRef(todayKey);
 
@@ -179,6 +181,7 @@ export default function Schedule({ onLogout }) {
       }
     } finally {
       syncing.current = false;
+      setFirstSyncDone(true);
     }
   }, [applyRemoteRoutine]);
 
@@ -389,6 +392,15 @@ export default function Schedule({ onLogout }) {
       </nav>
 
       <main className={styles.main}>
+        {/* Kept mounted at all times so a sync re-render while the file picker
+            is open can't drop the chosen file. */}
+        <input
+          ref={fileInput}
+          type="file"
+          accept="application/json,.json,.local"
+          onChange={handleImport}
+          hidden
+        />
         <div className={styles.header}>
           <div>
             <p className={styles.eyebrow}>
@@ -514,7 +526,7 @@ export default function Schedule({ onLogout }) {
 
         {!routine && (
           <div className={styles.syncPanel}>
-            {syncStatus === "syncing" ? (
+            {syncStatus === "syncing" && !firstSyncDone ? (
               <p>loading your routine…</p>
             ) : (
               <>
@@ -526,15 +538,13 @@ export default function Schedule({ onLogout }) {
                     : "Turn on sync above to load it on this device, or import a routine backup file here."}
                 </p>
                 <div className={styles.syncForm} style={{ marginTop: "1.2rem" }}>
-                  <label className={styles.syncConnect}>
+                  <button
+                    type="button"
+                    className={styles.syncConnect}
+                    onClick={() => fileInput.current?.click()}
+                  >
                     import file
-                    <input
-                      type="file"
-                      accept="application/json,.json,.local"
-                      onChange={handleImport}
-                      hidden
-                    />
-                  </label>
+                  </button>
                   <button
                     type="button"
                     className={styles.inlineBtn}
