@@ -13,6 +13,7 @@ const PROJECTS = [
     name: "slate notes",
     tag: "iOS",
     desc: "a pocket script supervisor: log scenes, shots, and takes on set without the clipboard",
+    href: "https://apps.apple.com/us/app/slate-notes-for-film/id6821155892",
   },
   {
     name: "spells gone wrong",
