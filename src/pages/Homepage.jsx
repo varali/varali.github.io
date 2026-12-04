@@ -11,7 +11,7 @@ import { SHOW_REVIEWS } from "../config";
 const PROJECTS = [
   {
     name: "slate notes",
-    tag: "iOS",
+    tags: ["iOS", "Android coming soon"],
     desc: "a pocket script supervisor: log scenes, shots, and takes on set without the clipboard",
     href: "https://apps.apple.com/us/app/slate-notes-for-film/id6821155892",
   },
@@ -218,7 +218,11 @@ export default function Homepage() {
                 <div className={styles.projectInfo}>
                   <h3 className={styles.projectName}>
                     {project.name}
-                    {project.tag && <span className={styles.wip}>{project.tag}</span>}
+                    {project.tags?.map((tag) => (
+                      <span key={tag} className={styles.wip}>
+                        {tag}
+                      </span>
+                    ))}
                   </h3>
                   <p className={styles.projectDesc}>{project.desc}</p>
                 </div>

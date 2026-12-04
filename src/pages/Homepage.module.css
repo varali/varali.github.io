@@ -366,6 +366,7 @@ a.projectRow:hover .projectArrow {
   display: flex;
   align-items: center;
   gap: 1.2rem;
+  flex-wrap: wrap;
 }
 
 .projectDesc {
