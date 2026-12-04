@@ -1,4 +1,6 @@
-// Syncs schedule checkmarks across devices through a secret GitHub gist.
+// Syncs the routine and its checkmarks across devices through a secret GitHub
+// gist. The routine (fp-routine.json) lives only there and in this browser,
+// never in the public repo.
 //
 // The gist holds one JSON file:
 //   {
@@ -20,6 +22,9 @@ const GIST_ID_KEY = "fp_gist_id";
 const PENDING_KEY = "fp_schedule_pending";
 const NOTES_KEY = "fp_schedule_notes";
 const FILE_NAME = "fp-schedule.json";
+const ROUTINE_FILE = "fp-routine.json";
+const ROUTINE_KEY = "fp_routine";
+const ROUTINE_DIRTY_KEY = "fp_routine_dirty";
 const KEEP_DAYS = 7;
 const API = "https://api.github.com";
 
@@ -57,6 +62,27 @@ export function disconnect() {
   write(TOKEN_KEY, null);
   write(GIST_ID_KEY, null);
   write(PENDING_KEY, null);
+  write(ROUTINE_DIRTY_KEY, null);
+}
+
+// ── Routine (cached in this browser, source of truth in the gist) ─────
+
+export function loadRoutineCache() {
+  try {
+    return JSON.parse(read(ROUTINE_KEY) || "null");
+  } catch {
+    return null;
+  }
+}
+
+// Save a routine edit locally and mark it to be pushed on the next sync.
+export function saveRoutineLocal(routine, { dirty = true } = {}) {
+  write(ROUTINE_KEY, JSON.stringify(routine));
+  if (dirty) write(ROUTINE_DIRTY_KEY, "1");
+}
+
+export function routineIsDirty() {
+  return read(ROUTINE_DIRTY_KEY) === "1";
 }
 
 // Pending toggles: [{ day, id, checked }], oldest first.
@@ -180,6 +206,16 @@ export function notesWithPending(notes) {
   return applyOps({}, notes, notesOnly).notes;
 }
 
+function parseRoutine(gist) {
+  const file = gist?.files?.[ROUTINE_FILE];
+  if (!file) return null;
+  try {
+    return JSON.parse(file.content || "null");
+  } catch {
+    return null;
+  }
+}
+
 function parseFile(gist) {
   const file = gist?.files?.[FILE_NAME];
   if (!file) return { days: {}, notes: {} };
@@ -244,8 +280,9 @@ function pruneDays(days, todayKey) {
   return kept;
 }
 
-// Pull the latest checkmarks and notes, push any pending changes, and return
-// { ids: checked ids for `todayKey`, notes: all notes }.
+// Pull the latest routine, checkmarks and notes, push anything changed here,
+// and return { ids: checked ids for `todayKey`, notes, routine }.
+// `routine` is null when the gist doesn't have one yet.
 export async function sync(todayKey) {
   const token = getToken();
   if (!token) throw new SyncError("Sync isn't set up", "auth");
@@ -253,34 +290,40 @@ export async function sync(todayKey) {
   const gist = await findOrCreateGist(token);
   const remote = parseFile(gist);
   const pending = loadPending();
+  const pushRoutine = routineIsDirty();
+  const localRoutine = pushRoutine ? loadRoutineCache() : null;
 
-  if (pending.length === 0) {
-    return { ids: remote.days[todayKey] || [], notes: remote.notes };
+  if (pending.length === 0 && !pushRoutine) {
+    return { ids: remote.days[todayKey] || [], notes: remote.notes, routine: parseRoutine(gist) };
   }
 
-  const merged = applyOps(remote.days, remote.notes, pending);
-  const days = pruneDays(merged.days, todayKey);
-  const notes = pruneDays(merged.notes, todayKey);
+  const files = {};
+  let days = remote.days;
+  let notes = remote.notes;
+  if (pending.length) {
+    const merged = applyOps(remote.days, remote.notes, pending);
+    days = pruneDays(merged.days, todayKey);
+    notes = pruneDays(merged.notes, todayKey);
+    files[FILE_NAME] = {
+      content: JSON.stringify({ days, notes, updated: new Date().toISOString() }, null, 2),
+    };
+  }
+  if (pushRoutine && localRoutine) {
+    files[ROUTINE_FILE] = { content: JSON.stringify(localRoutine, null, 2) };
+  }
 
-  await api(`/gists/${gist.id}`, {
-    method: "PATCH",
-    token,
-    body: {
-      files: {
-        [FILE_NAME]: {
-          content: JSON.stringify(
-            { days, notes, updated: new Date().toISOString() },
-            null,
-            2
-          ),
-        },
-      },
-    },
-  });
+  await api(`/gists/${gist.id}`, { method: "PATCH", token, body: { files } });
 
   // Only clear what we just wrote; changes made during the request stay queued.
   savePending(loadPending().slice(pending.length));
-  return { ids: days[todayKey] || [], notes };
+  if (pushRoutine && JSON.stringify(loadRoutineCache()) === JSON.stringify(localRoutine)) {
+    write(ROUTINE_DIRTY_KEY, null);
+  }
+  return {
+    ids: days[todayKey] || [],
+    notes,
+    routine: localRoutine || parseRoutine(gist),
+  };
 }
 
 // Save a token after checking it works. Resolves to today's checked ids.

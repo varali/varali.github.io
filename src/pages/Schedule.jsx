@@ -1,13 +1,8 @@
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { Link } from "react-router-dom";
-import {
-  WEEK,
-  scheduleFor,
-  MOVEMENT_MENU,
-  MOVEMENT_GOAL,
-  MINIMUM_DAY,
-} from "../data/schedule";
+import { DAYS, buildWeek, normalizeRoutine, emptyRoutine } from "../data/schedule";
 import * as gistSync from "../utils/scheduleSync";
+import RoutineEditor from "../components/RoutineEditor";
 import styles from "./Schedule.module.css";
 
 const KEY_PREFIX = "fp_schedule_";
@@ -122,6 +117,9 @@ export default function Schedule({ onLogout }) {
   const [peekIndex, setPeekIndex] = useState(null); // null = today
   const [openOverrides, setOpenOverrides] = useState({});
   const [notes, setNotes] = useState(() => gistSync.loadNotes());
+  const [routine, setRoutine] = useState(() => normalizeRoutine(gistSync.loadRoutineCache()));
+  const [editing, setEditing] = useState(false);
+  const [importMessage, setImportMessage] = useState("");
 
   const todayRef = useRef(todayKey);
 
@@ -135,6 +133,16 @@ export default function Schedule({ onLogout }) {
   const syncing = useRef(false);
   const syncAgain = useRef(false);
   const pushTimer = useRef(null);
+
+  // A routine from the gist replaces the local copy unless this device has
+  // edits that haven't been pushed yet.
+  const applyRemoteRoutine = useCallback((remoteRoutine) => {
+    if (gistSync.routineIsDirty()) return;
+    const next = normalizeRoutine(remoteRoutine);
+    if (!next) return;
+    setRoutine(next);
+    gistSync.saveRoutineLocal(next, { dirty: false });
+  }, []);
 
   const runSync = useCallback(async () => {
     if (!gistSync.isConfigured()) return;
@@ -157,6 +165,7 @@ export default function Schedule({ onLogout }) {
         const nextNotes = gistSync.notesWithPending(result.notes);
         setNotes(nextNotes);
         gistSync.saveNotes(nextNotes);
+        applyRemoteRoutine(result.routine);
       } while (syncAgain.current);
       setSyncStatus(gistSync.hasPending() ? "syncing" : "synced");
       setSyncMessage("");
@@ -171,7 +180,7 @@ export default function Schedule({ onLogout }) {
     } finally {
       syncing.current = false;
     }
-  }, []);
+  }, [applyRemoteRoutine]);
 
   // Roll over at midnight, and pull the latest checkmarks whenever the page
   // comes back into view, plus every couple of minutes while it's open.
@@ -250,6 +259,47 @@ export default function Schedule({ onLogout }) {
     if (value && !checked.has(planItemId)) toggle(planItemId);
   }
 
+  // ── Routine editing ──
+  function commitRoutine(next) {
+    setRoutine(next);
+    gistSync.saveRoutineLocal(next);
+    if (gistSync.isConfigured()) schedulePush();
+  }
+
+  function saveDay(dayKey, sections, copyTo) {
+    const next = structuredClone(routine);
+    next.days[dayKey].sections = sections;
+    copyTo.forEach((k) => {
+      next.days[k].sections = structuredClone(sections);
+    });
+    commitRoutine(next);
+    setEditing(false);
+  }
+
+  async function handleImport(e) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    try {
+      const next = normalizeRoutine(JSON.parse(await file.text()));
+      if (!next) throw new Error("not a routine");
+      commitRoutine(next);
+      setImportMessage("");
+    } catch {
+      setImportMessage("That file doesn't look like a routine backup.");
+    }
+  }
+
+  function downloadBackup() {
+    const blob = new Blob([JSON.stringify(routine, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `routine-backup-${todayKey}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
   async function handleConnect(e) {
     e.preventDefault();
     if (!tokenInput.trim()) return;
@@ -271,6 +321,7 @@ export default function Schedule({ onLogout }) {
       const nextNotes = gistSync.notesWithPending(result.notes);
       setNotes(nextNotes);
       gistSync.saveNotes(nextNotes);
+      applyRemoteRoutine(result.routine);
       setTokenInput("");
       setSyncPanelOpen(false);
       setSyncStatus("synced");
@@ -300,11 +351,13 @@ export default function Schedule({ onLogout }) {
     error: "sync problem",
   }[syncStatus];
 
+  const week = useMemo(() => buildWeek(routine), [routine]);
   const todayDate = dateFromKey(todayKey);
-  const today = scheduleFor(todayDate);
   const todayIndex = todayDate.getDay();
+  const today = week[todayIndex];
   const isPeeking = peekIndex !== null && peekIndex !== todayIndex;
-  const day = isPeeking ? WEEK[peekIndex] : today;
+  const day = isPeeking ? week[peekIndex] : today;
+  const routineNotes = routine?.notes;
 
   const todayOutfit = gistSync.getNote(notes, todayKey, "outfit");
   const tomorrowOutfit = gistSync.getNote(notes, tomorrowKey, "outfit");
@@ -345,7 +398,7 @@ export default function Schedule({ onLogout }) {
               {isPeeking ? day.label : formatHeading(todayDate)}
             </h1>
           </div>
-          {!isPeeking && (
+          {!isPeeking && allItems.length > 0 && (
             <p className={styles.progress} aria-live="polite">
               {doneCount} / {allItems.length} done
             </p>
@@ -406,6 +459,11 @@ export default function Schedule({ onLogout }) {
                   <button type="button" className={styles.syncConnect} onClick={runSync}>
                     sync now
                   </button>
+                  {routine && (
+                    <button type="button" className={styles.inlineBtn} onClick={downloadBackup}>
+                      download routine backup
+                    </button>
+                  )}
                   <button type="button" className={styles.inlineBtn} onClick={handleDisconnect}>
                     turn off sync on this device
                   </button>
@@ -416,7 +474,7 @@ export default function Schedule({ onLogout }) {
         )}
 
         <div className={styles.daySwitcher} role="tablist" aria-label="Peek at another day">
-          {WEEK.map((d, i) => {
+          {DAYS.map((d, i) => {
             const active = (isPeeking ? peekIndex : todayIndex) === i;
             return (
               <button
@@ -426,7 +484,10 @@ export default function Schedule({ onLogout }) {
                 className={`${styles.dayBtn} ${active ? styles.dayBtnActive : ""} ${
                   i === todayIndex ? styles.dayBtnToday : ""
                 }`}
-                onClick={() => setPeekIndex(i === todayIndex ? null : i)}
+                onClick={() => {
+                  setPeekIndex(i === todayIndex ? null : i);
+                  setEditing(false);
+                }}
               >
                 {d.label.slice(0, 3).toLowerCase()}
               </button>
@@ -434,16 +495,75 @@ export default function Schedule({ onLogout }) {
           })}
         </div>
 
-        {isPeeking && (
+        {routine && !editing && (
           <p className={styles.peekNote}>
-            read-only preview ·{" "}
-            <button className={styles.inlineBtn} onClick={() => setPeekIndex(null)}>
-              back to today
+            {isPeeking && (
+              <>
+                read-only preview ·{" "}
+                <button className={styles.inlineBtn} onClick={() => setPeekIndex(null)}>
+                  back to today
+                </button>{" "}
+                ·{" "}
+              </>
+            )}
+            <button className={styles.inlineBtn} onClick={() => setEditing(true)}>
+              edit {day.label}
             </button>
           </p>
         )}
 
-        {day.sections.map((section) => {
+        {!routine && (
+          <div className={styles.syncPanel}>
+            {syncStatus === "syncing" ? (
+              <p>loading your routine…</p>
+            ) : (
+              <>
+                <p>
+                  Your routine lives in your secret gist, not in the site&apos;s
+                  public code.{" "}
+                  {gistSync.isConfigured()
+                    ? "There isn't one there yet. Import a routine backup file, or start from scratch."
+                    : "Turn on sync above to load it on this device, or import a routine backup file here."}
+                </p>
+                <div className={styles.syncForm} style={{ marginTop: "1.2rem" }}>
+                  <label className={styles.syncConnect}>
+                    import file
+                    <input
+                      type="file"
+                      accept="application/json,.json,.local"
+                      onChange={handleImport}
+                      hidden
+                    />
+                  </label>
+                  <button
+                    type="button"
+                    className={styles.inlineBtn}
+                    onClick={() => {
+                      commitRoutine(emptyRoutine());
+                      setEditing(true);
+                    }}
+                  >
+                    start from scratch
+                  </button>
+                </div>
+                {importMessage && <p className={styles.syncMessage}>{importMessage}</p>}
+              </>
+            )}
+          </div>
+        )}
+
+        {editing && routine && (
+          <RoutineEditor
+            key={day.key}
+            dayLabel={day.label}
+            sections={routine.days[day.key].sections}
+            otherDays={DAYS.filter((d) => d.key !== day.key)}
+            onSave={(sections, copyTo) => saveDay(day.key, sections, copyTo)}
+            onCancel={() => setEditing(false)}
+          />
+        )}
+
+        {!editing && day.sections.map((section) => {
           const total = section.items.length;
           const done = isPeeking
             ? 0
@@ -517,15 +637,24 @@ export default function Schedule({ onLogout }) {
           );
         })}
 
-        <footer className={styles.note}>
-          <p className={styles.noteMinimum}>{MINIMUM_DAY}</p>
-          <p className={styles.noteLabel}>movement · {MOVEMENT_GOAL}</p>
-          <ul className={styles.noteMenu}>
-            {MOVEMENT_MENU.map((m) => (
-              <li key={m}>{m}</li>
-            ))}
-          </ul>
-        </footer>
+        {routineNotes &&
+          (routineNotes.minimumDay ||
+            routineNotes.movementGoal ||
+            routineNotes.movementMenu.length > 0) && (
+            <footer className={styles.note}>
+              {routineNotes.minimumDay && (
+                <p className={styles.noteMinimum}>{routineNotes.minimumDay}</p>
+              )}
+              {routineNotes.movementGoal && (
+                <p className={styles.noteLabel}>movement · {routineNotes.movementGoal}</p>
+              )}
+              <ul className={styles.noteMenu}>
+                {routineNotes.movementMenu.map((m) => (
+                  <li key={m}>{m}</li>
+                ))}
+              </ul>
+            </footer>
+          )}
       </main>
     </div>
   );
