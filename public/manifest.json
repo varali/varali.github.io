@@ -1,20 +1,19 @@
 {
-  "short_name": "BlueDot",
-  "name": "BlueDot Precision",
+  "short_name": "feigned poet",
+  "name": "feigned poet",
+  "description": "building worlds by day · escaping them by night",
   "icons": [
     {
       "src": "/nails.png",
-      "sizes": "1024x1024",
+      "sizes": "any",
       "type": "image/png"
     }
   ],
-  "start_url": ".",
-  "scope": ".",
+  "start_url": "/",
+  "scope": "/",
   "display": "standalone",
-  "theme_color": "#FF8A5B",
-  "background_color": "#03045E",
-  "description": "BlueDot Precision Team Hackathon Project Q2 2025",
+  "theme_color": "#263634",
+  "background_color": "#263634",
   "dir": "ltr",
-  "lang": "en-US",
-  "orientation": "portrait-primary"
+  "lang": "en-US"
 }
