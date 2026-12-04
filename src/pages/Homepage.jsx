@@ -6,6 +6,34 @@ import ReviewCard from "../components/ReviewCard";
 import { recentReviews } from "../data/reviews";
 import { SHOW_REVIEWS } from "../config";
 
+// "things I make". `to` is a page on this site, `href` opens in a new tab,
+// and a project with neither is shown without a link.
+const PROJECTS = [
+  {
+    name: "slate notes",
+    tag: "iOS",
+    desc: "a pocket script supervisor: log scenes, shots, and takes on set without the clipboard",
+  },
+  {
+    name: "spells gone wrong",
+    desc: "a small film production company I co-founded: short films and 48 hour film project entries",
+    href: "https://spellsgonewrong.com",
+  },
+  {
+    name: "the scriptorium",
+    desc: "line editing, copy editing, and proofreading for authors",
+    to: "/scriptorium",
+  },
+  {
+    name: "instagram creator tool",
+    desc: "follower insights for @faerie.smut: who's new, who drifted, and which posts actually land",
+  },
+  {
+    name: "this website",
+    desc: "a hand-built home for all of the above, plus a few hidden rooms",
+  },
+];
+
 // Floating links in the About section. x/y are the orb's center within the
 // field (percent), size is the diameter, drift is how long one float takes.
 const ORBS = [
@@ -177,62 +205,53 @@ export default function Homepage() {
           <div>
             <span className={styles.sectionEyebrow}>✦ projects</span>
             <h2 className={styles.sectionHeading}>
-              things I&apos;ve <em>built</em>
+              things I <em>make</em>
             </h2>
           </div>
-          <a
-            href="https://github.com/varali"
-            target="_blank"
-            rel="noreferrer"
-            className={styles.seeAll}
-          >
-            github →
-          </a>
         </div>
 
         <div className={styles.projectsList}>
-          <a
-            href="https://github.com/varali/varali.github.io"
-            target="_blank"
-            rel="noreferrer"
-            className={styles.projectRow}
-          >
-            <div className={styles.projectInfo}>
-              <h3 className={styles.projectName}>this website</h3>
-              <p className={styles.projectDesc}>
-                a personal hub for dev work and bookstagram content — built with react, vite, and github pages
-              </p>
-            </div>
-            <span className={styles.projectArrow}>→</span>
-          </a>
-
-          <a
-            href="https://github.com/varali"
-            target="_blank"
-            rel="noreferrer"
-            className={styles.projectRow}
-          >
-            <div className={styles.projectInfo}>
-              <h3 className={styles.projectName}>instagram unfollower tracker</h3>
-              <p className={styles.projectDesc}>
-                detects unfollows between sessions for bookstagram growth analytics
-              </p>
-            </div>
-            <span className={styles.projectArrow}>→</span>
-          </a>
-
-          <div className={styles.projectRow} data-wip>
-            <div className={styles.projectInfo}>
-              <h3 className={styles.projectName}>
-                bookstagram review pipeline
-                <span className={styles.wip}>in progress</span>
-              </h3>
-              <p className={styles.projectDesc}>
-                write once in markdown, cross-post to instagram, tiktok, fable, and goodreads automatically
-              </p>
-            </div>
-            <span className={styles.projectArrow}>→</span>
-          </div>
+          {PROJECTS.map((project) => {
+            const body = (
+              <>
+                <div className={styles.projectInfo}>
+                  <h3 className={styles.projectName}>
+                    {project.name}
+                    {project.tag && <span className={styles.wip}>{project.tag}</span>}
+                  </h3>
+                  <p className={styles.projectDesc}>{project.desc}</p>
+                </div>
+                {(project.href || project.to) && (
+                  <span className={styles.projectArrow}>→</span>
+                )}
+              </>
+            );
+            if (project.to) {
+              return (
+                <Link key={project.name} to={project.to} className={styles.projectRow}>
+                  {body}
+                </Link>
+              );
+            }
+            if (project.href) {
+              return (
+                <a
+                  key={project.name}
+                  href={project.href}
+                  target="_blank"
+                  rel="noreferrer"
+                  className={styles.projectRow}
+                >
+                  {body}
+                </a>
+              );
+            }
+            return (
+              <div key={project.name} className={styles.projectRow}>
+                {body}
+              </div>
+            );
+          })}
         </div>
       </section>
     </main>
