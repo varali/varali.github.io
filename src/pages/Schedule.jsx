@@ -366,6 +366,31 @@ export default function Schedule({ onLogout }) {
 
   function saveDay(dayKey, sections, copyTo) {
     const next = structuredClone(routine);
+
+    // 🌙 is per item, not per day: when it changes here, apply it to the
+    // same item (same wording) on every other day too.
+    const earlyBefore = new Map(
+      routine.days[dayKey].sections.flatMap((s) => s.items).map((i) => [i.text, Boolean(i.early)])
+    );
+    const earlyChanged = new Map(
+      sections
+        .flatMap((s) => s.items)
+        .filter((i) => earlyBefore.get(i.text) !== Boolean(i.early))
+        .map((i) => [i.text, Boolean(i.early)])
+    );
+    if (earlyChanged.size) {
+      for (const key of Object.keys(next.days)) {
+        if (key === dayKey) continue;
+        for (const section of next.days[key].sections) {
+          for (const item of section.items) {
+            if (!earlyChanged.has(item.text)) continue;
+            if (earlyChanged.get(item.text)) item.early = true;
+            else delete item.early;
+          }
+        }
+      }
+    }
+
     next.days[dayKey].sections = sections;
     copyTo.forEach((k) => {
       next.days[k].sections = structuredClone(sections);

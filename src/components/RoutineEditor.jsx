@@ -59,7 +59,8 @@ export default function RoutineEditor({ dayLabel, sections, otherDays, onSave, o
       <p className={styles.intro}>
         editing <em>{dayLabel}</em>. Leave an item&apos;s text empty to remove it.
         Renaming an item clears today&apos;s checkmark on it. Tap 🌙 on an
-        evening item to show it in the workday &ldquo;get ahead&rdquo; list.
+        evening item to show it in the workday &ldquo;get ahead&rdquo; list. It
+        applies to that item on every day it appears.
       </p>
 
       {draft.map((section, si) => (
