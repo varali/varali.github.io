@@ -1,5 +1,4 @@
-// Quotes shown on the homepage, and by default in the schedule's workday card
-// (until you set your own list there).
+// Quotes shown on the homepage and, one a day, in the schedule's workday card.
 export const STOIC_QUOTES = [
   "Never let the future disturb you. You will meet it, if you have to, with the same weapons of reason which today arm you against the present. -Marcus Aurelius",
   "Waste no more time arguing about what a good man should be. Be one. -Marcus Aurelius",

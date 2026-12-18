@@ -191,7 +191,6 @@ export default function Schedule({ onLogout }) {
   const [notes, setNotes] = useState(() => gistSync.loadNotes());
   const [tasks, setTasks] = useState(() => gistSync.loadTasks());
   const [nowMin, setNowMin] = useState(() => minutesNow());
-  const [quotesDraft, setQuotesDraft] = useState(null); // null = not editing
   const [routine, setRoutine] = useState(() => normalizeRoutine(gistSync.loadRoutineCache()));
   const [editing, setEditing] = useState(false);
   const [importMessage, setImportMessage] = useState("");
@@ -522,9 +521,8 @@ export default function Schedule({ onLogout }) {
     .filter((i) => !checked.has(i.id) && todayTimes.has(i.id) && todayTimes.get(i.id) >= nowMin)
     .sort((a, b) => todayTimes.get(a.id) - todayTimes.get(b.id))[0];
   const upNextId = upNext && todayTimes.get(upNext.id) - nowMin <= 120 ? upNext.id : null;
-  // Your own quotes if you've set some, otherwise the homepage's.
-  const quoteList = routine?.quotes?.length ? routine.quotes : STOIC_QUOTES;
-  const [quoteText, quoteAuthor] = splitQuote(quoteFor(quoteList, todayKey));
+  // One of the homepage quotes, a different one each day.
+  const [quoteText, quoteAuthor] = splitQuote(quoteFor(STOIC_QUOTES, todayKey));
 
   // Times are shown 24-hour. The routine may store "1:00"; the day's order
   // says whether that's 01:00 or 13:00.
@@ -570,14 +568,7 @@ export default function Schedule({ onLogout }) {
     );
   }
 
-  function saveQuotes() {
-    const quotes = quotesDraft
-      .split("\n")
-      .map((q) => q.trim())
-      .filter(Boolean);
-    commitRoutine({ ...routine, quotes });
-    setQuotesDraft(null);
-  }
+
 
   const todayOutfit = gistSync.getNote(notes, todayKey, "outfit");
   const tomorrowOutfit = gistSync.getNote(notes, tomorrowKey, "outfit");
@@ -931,46 +922,10 @@ export default function Schedule({ onLogout }) {
 
               {open && !isPeeking && today.sections[workIndex] === section && (
                 <div className={styles.workCard}>
-                  {quotesDraft !== null ? (
-                    <div className={styles.quotesEditor}>
-                      <label className={styles.quotesLabel} htmlFor="quotes">
-                        your quotes, one per line (add &ldquo; -Author&rdquo; at the end
-                        if you like). One shows each workday. Clear the box to go back to
-                        the homepage quotes.
-                      </label>
-                      <textarea
-                        id="quotes"
-                        rows={6}
-                        value={quotesDraft}
-                        onChange={(e) => setQuotesDraft(e.target.value)}
-                        className={styles.quotesInput}
-                      />
-                      <div className={styles.syncForm}>
-                        <button type="button" className={styles.syncConnect} onClick={saveQuotes}>
-                          save
-                        </button>
-                        <button
-                          type="button"
-                          className={styles.inlineBtn}
-                          onClick={() => setQuotesDraft(null)}
-                        >
-                          cancel
-                        </button>
-                      </div>
-                    </div>
-                  ) : (
-                    <blockquote className={styles.workQuote}>
-                      <span className={styles.quoteText}>{quoteText}</span>
-                      {quoteAuthor && <cite className={styles.quoteAuthor}>{quoteAuthor}</cite>}
-                      <button
-                        type="button"
-                        className={styles.quoteEdit}
-                        onClick={() => setQuotesDraft(quoteList.join("\n"))}
-                      >
-                        edit quotes
-                      </button>
-                    </blockquote>
-                  )}
+                  <blockquote className={styles.workQuote}>
+                    <span className={styles.quoteText}>{quoteText}</span>
+                    {quoteAuthor && <cite className={styles.quoteAuthor}>{quoteAuthor}</cite>}
+                  </blockquote>
 
                   {nudges.length > 0 && (
                     <ul className={styles.nudges} aria-live="polite">

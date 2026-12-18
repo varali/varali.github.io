@@ -12,8 +12,7 @@
 //       monday: { sections: [{ title, items: [{ text, time?, outfit? }] }] },
 //       ...
 //     },
-//     notes: { minimumDay, movementGoal, movementMenu: [] },
-//     quotes: ["…", …]            // shown one a day in the Work section
+//     notes: { minimumDay, movementGoal, movementMenu: [] }
 //   }
 //
 // outfit: "plan" shows a text box for tomorrow's outfit; "wear" shows what
@@ -41,7 +40,6 @@ export function emptyRoutine() {
     version: 1,
     days,
     notes: { minimumDay: "", movementGoal: "", movementMenu: [] },
-    quotes: [],
   };
 }
 
@@ -75,9 +73,6 @@ export function normalizeRoutine(data) {
     movementGoal: str(notes.movementGoal),
     movementMenu: Array.isArray(notes.movementMenu) ? notes.movementMenu.map(str).filter(Boolean) : [],
   };
-  routine.quotes = Array.isArray(data.quotes)
-    ? data.quotes.map((q) => str(q).trim()).filter(Boolean)
-    : [];
   return routine;
 }
 
