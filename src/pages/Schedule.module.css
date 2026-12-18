@@ -552,3 +552,227 @@
     width: calc(100% - var(--indent) - 0.8rem);
   }
 }
+
+/* ── One-off tasks ───────────────────────────────────────── */
+
+.taskLi {
+  position: relative;
+}
+
+.taskLi .itemRow {
+  padding-right: 4.4rem;
+}
+
+.taskDelete {
+  position: absolute;
+  right: 0.6rem;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 3.2rem;
+  height: 3.2rem;
+  background: none;
+  border: none;
+  color: var(--color-text--faint);
+  font-size: 1.2rem;
+  cursor: pointer;
+  opacity: 0.6;
+}
+
+.taskDelete:hover {
+  opacity: 1;
+  color: #c08a8a;
+}
+
+.fromTag {
+  margin-left: 0.8rem;
+  font-family: var(--font-mono);
+  font-size: 1rem;
+  font-style: normal;
+  letter-spacing: 0.08em;
+  color: var(--color-purple--soft);
+  white-space: nowrap;
+}
+
+.itemDone .fromTag {
+  text-decoration: none;
+}
+
+.leftoverRow {
+  border-bottom: 1px solid var(--color-border);
+  padding-left: 4.4rem;
+  cursor: default;
+}
+
+.list > li.leftoverRow:first-child {
+  border-top: 1px solid var(--color-border);
+}
+
+.leftoverActions {
+  display: flex;
+  align-items: center;
+  gap: 1.2rem;
+  margin-left: auto;
+  flex-shrink: 0;
+}
+
+.keepBtn {
+  font-family: var(--font-mono);
+  font-size: 1.05rem;
+  letter-spacing: 0.12em;
+  color: var(--color-text--primary);
+  background: none;
+  border: 1px solid var(--color-purple--soft);
+  padding: 0.4rem 1rem;
+  cursor: pointer;
+}
+
+.keepBtn:hover {
+  background-color: rgba(140, 122, 160, 0.15);
+}
+
+.composer {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  margin-top: 1.2rem;
+  flex-wrap: wrap;
+}
+
+.composer input {
+  min-width: 0;
+  background-color: var(--color-forest--mid);
+  border: 1px solid var(--color-border);
+  color: var(--color-text--primary);
+  padding: 0.9rem 1.1rem;
+}
+
+.composer input:focus {
+  outline: none;
+  border-color: var(--color-purple--soft);
+}
+
+.composer input::placeholder {
+  color: var(--color-text--faint);
+  font-style: italic;
+}
+
+.composerTime {
+  width: 6.4rem;
+  font-family: var(--font-mono);
+  font-size: 1.2rem;
+  text-align: center;
+}
+
+.composerText {
+  flex: 1;
+  min-width: 18rem !important;
+  font-family: var(--font-serif);
+  font-size: 1.6rem;
+  font-weight: 300;
+}
+
+.whenToggle {
+  display: flex;
+  border: 1px solid var(--color-border);
+}
+
+.whenToggle button {
+  font-family: var(--font-mono);
+  font-size: 1.05rem;
+  letter-spacing: 0.1em;
+  color: var(--color-text--faint);
+  background: none;
+  border: none;
+  padding: 0.85rem 1.1rem;
+  cursor: pointer;
+}
+
+.whenToggle .whenActive {
+  color: var(--color-text--primary);
+  background-color: rgba(140, 122, 160, 0.2);
+}
+
+.composerAdd {
+  width: 3.8rem;
+  height: 3.8rem;
+  font-size: 1.8rem;
+  color: var(--color-text--primary);
+  background: none;
+  border: 1px solid var(--color-purple--soft);
+  cursor: pointer;
+}
+
+.composerAdd:hover {
+  background-color: rgba(140, 122, 160, 0.15);
+}
+
+.tomorrowList {
+  margin-top: 1.4rem;
+  padding: 1.2rem 1.4rem;
+  border: 1px dashed var(--color-border);
+}
+
+.tomorrowLabel {
+  font-family: var(--font-mono);
+  font-size: 1.05rem;
+  letter-spacing: 0.12em;
+  color: var(--color-purple--soft);
+  margin-bottom: 0.6rem;
+}
+
+.tomorrowList ul {
+  list-style: none;
+}
+
+.tomorrowList li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  font-family: var(--font-serif);
+  font-size: 1.5rem;
+  font-weight: 300;
+  color: var(--color-text--muted);
+  padding: 0.3rem 0;
+}
+
+.tomorrowList li button {
+  background: none;
+  border: none;
+  color: var(--color-text--faint);
+  cursor: pointer;
+  font-size: 1.1rem;
+}
+
+.tomorrowList li button:hover {
+  color: #c08a8a;
+}
+
+@media (max-width: 600px) {
+  .composerText {
+    order: -1;
+    flex-basis: 100%;
+  }
+
+  .composerTime {
+    width: 5.6rem;
+  }
+
+  .whenToggle {
+    flex: 1;
+  }
+
+  .whenToggle button {
+    flex: 1;
+  }
+
+  .leftoverRow {
+    flex-wrap: wrap;
+    padding-left: 0.8rem;
+  }
+
+  .leftoverActions {
+    width: 100%;
+    justify-content: flex-end;
+  }
+}

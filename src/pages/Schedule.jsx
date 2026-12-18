@@ -109,6 +109,63 @@ function OutfitInput({ value, onSave }) {
   );
 }
 
+function shortDay(key, todayKey) {
+  const d = dateFromKey(key);
+  const days = Math.round((dateFromKey(todayKey) - d) / 86400000);
+  if (days === 1) return "yesterday";
+  if (days < 7) return d.toLocaleDateString("en-US", { weekday: "short" }).toLowerCase();
+  return d.toLocaleDateString("en-US", { month: "short", day: "numeric" }).toLowerCase();
+}
+
+// "add a task" box: text, optional time, and whether it's for today or tomorrow.
+function TaskComposer({ onAdd }) {
+  const [text, setText] = useState("");
+  const [time, setTime] = useState("");
+  const [when, setWhen] = useState("today");
+  function submit(e) {
+    e.preventDefault();
+    if (!text.trim()) return;
+    onAdd(when, text.trim(), time.trim());
+    setText("");
+    setTime("");
+  }
+  return (
+    <form className={styles.composer} onSubmit={submit}>
+      <input
+        className={styles.composerTime}
+        value={time}
+        onChange={(e) => setTime(e.target.value)}
+        placeholder="time"
+        aria-label="Task time (optional)"
+      />
+      <input
+        className={styles.composerText}
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        placeholder={when === "today" ? "add a task for today…" : "add a task for tomorrow…"}
+        aria-label="New task"
+      />
+      <div className={styles.whenToggle} role="radiogroup" aria-label="When">
+        {["today", "tomorrow"].map((w) => (
+          <button
+            key={w}
+            type="button"
+            role="radio"
+            aria-checked={when === w}
+            className={when === w ? styles.whenActive : ""}
+            onClick={() => setWhen(w)}
+          >
+            {w}
+          </button>
+        ))}
+      </div>
+      <button type="submit" className={styles.composerAdd} aria-label="Add task">
+        +
+      </button>
+    </form>
+  );
+}
+
 // ── Page ──────────────────────────────────────────────────────────────
 
 export default function Schedule({ onLogout }) {
@@ -117,6 +174,7 @@ export default function Schedule({ onLogout }) {
   const [peekIndex, setPeekIndex] = useState(null); // null = today
   const [openOverrides, setOpenOverrides] = useState({});
   const [notes, setNotes] = useState(() => gistSync.loadNotes());
+  const [tasks, setTasks] = useState(() => gistSync.loadTasks());
   const [routine, setRoutine] = useState(() => normalizeRoutine(gistSync.loadRoutineCache()));
   const [editing, setEditing] = useState(false);
   const [importMessage, setImportMessage] = useState("");
@@ -167,6 +225,9 @@ export default function Schedule({ onLogout }) {
         const nextNotes = gistSync.notesWithPending(result.notes);
         setNotes(nextNotes);
         gistSync.saveNotes(nextNotes);
+        const nextTasks = gistSync.tasksWithPending(result.tasks || {});
+        setTasks(nextTasks);
+        gistSync.saveTasks(nextTasks);
         applyRemoteRoutine(result.routine);
       } while (syncAgain.current);
       setSyncStatus(gistSync.hasPending() ? "syncing" : "synced");
@@ -250,6 +311,29 @@ export default function Schedule({ onLogout }) {
 
   const tomorrowKey = nextDayKey(todayKey);
 
+  // ── One-off tasks ──
+  function changeTask(day, change) {
+    const next = gistSync.applyTaskChange(tasks, day, change);
+    setTasks(next);
+    gistSync.saveTasks(next);
+    if (gistSync.isConfigured()) {
+      gistSync.queueTask(day, change);
+      schedulePush();
+    }
+  }
+
+  function addTask(when, text, time) {
+    const task = { id: gistSync.newTaskId(), text, ...(time ? { time } : {}) };
+    changeTask(when === "tomorrow" ? tomorrowKey : todayKey, { action: "add", task });
+  }
+
+  const todayTasks = tasks[todayKey] || [];
+  const tomorrowTasks = tasks[tomorrowKey] || [];
+  const leftovers = Object.keys(tasks)
+    .filter((d) => d < todayKey)
+    .sort()
+    .flatMap((d) => tasks[d].filter((t) => !t.done).map((t) => ({ ...t, day: d })));
+
   function saveOutfit(planItemId, value) {
     const next = gistSync.setNote(notes, tomorrowKey, "outfit", value);
     setNotes(next);
@@ -316,6 +400,9 @@ export default function Schedule({ onLogout }) {
         gistSync.queueNote(day, key, value)
       );
     });
+    Object.entries(tasks).forEach(([day, list]) =>
+      list.forEach((task) => gistSync.queueTask(day, { action: "add", task }))
+    );
     try {
       const result = await gistSync.connect(tokenInput, todayKey);
       const next = gistSync.withPending(todayKey, result.ids);
@@ -324,6 +411,9 @@ export default function Schedule({ onLogout }) {
       const nextNotes = gistSync.notesWithPending(result.notes);
       setNotes(nextNotes);
       gistSync.saveNotes(nextNotes);
+      const nextTasks = gistSync.tasksWithPending(result.tasks || {});
+      setTasks(nextTasks);
+      gistSync.saveTasks(nextTasks);
       applyRemoteRoutine(result.routine);
       setTokenInput("");
       setSyncPanelOpen(false);
@@ -365,8 +455,12 @@ export default function Schedule({ onLogout }) {
   const todayOutfit = gistSync.getNote(notes, todayKey, "outfit");
   const tomorrowOutfit = gistSync.getNote(notes, tomorrowKey, "outfit");
 
-  const allItems = day.sections.flatMap((s) => s.items);
-  const doneCount = isPeeking ? 0 : allItems.filter((i) => checked.has(i.id)).length;
+  const routineItems = day.sections.flatMap((s) => s.items);
+  const allItems = isPeeking ? routineItems : [...routineItems, ...todayTasks];
+  const doneCount = isPeeking
+    ? 0
+    : routineItems.filter((i) => checked.has(i.id)).length +
+      todayTasks.filter((t) => t.done).length;
 
   function sectionIsOpen(section, sectionDone) {
     const key = `${day.key}:${section.title}`;
@@ -571,6 +665,119 @@ export default function Schedule({ onLogout }) {
             onSave={(sections, copyTo) => saveDay(day.key, sections, copyTo)}
             onCancel={() => setEditing(false)}
           />
+        )}
+
+        {!editing && !isPeeking && (
+          <>
+            {leftovers.length > 0 && (
+              <section className={styles.section}>
+                <div className={styles.sectionHeader} style={{ cursor: "default" }}>
+                  <span className={styles.chevron} />
+                  <span className={styles.sectionTitle}>🍂 Left over</span>
+                  <span className={styles.sectionCount}>{leftovers.length}</span>
+                </div>
+                <ul className={styles.list}>
+                  {leftovers.map((t) => (
+                    <li key={t.id} className={`${styles.item} ${styles.leftoverRow}`}>
+                      <span className={styles.timeTag}>{t.time || ""}</span>
+                      <span className={styles.itemText}>
+                        {t.text}
+                        <span className={styles.fromTag}>from {shortDay(t.day, todayKey)}</span>
+                      </span>
+                      <span className={styles.leftoverActions}>
+                        <button
+                          type="button"
+                          className={styles.keepBtn}
+                          onClick={() => changeTask(t.day, { action: "move", id: t.id, to: todayKey })}
+                        >
+                          keep
+                        </button>
+                        <button
+                          type="button"
+                          className={styles.inlineBtn}
+                          onClick={() => changeTask(t.day, { action: "remove", id: t.id })}
+                        >
+                          let it go
+                        </button>
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+
+            <section className={styles.section}>
+              <div className={styles.sectionHeader} style={{ cursor: "default" }}>
+                <span className={styles.chevron} />
+                <span className={styles.sectionTitle}>📝 Today&apos;s tasks</span>
+                {todayTasks.length > 0 && (
+                  <span className={styles.sectionCount}>
+                    {todayTasks.filter((t) => t.done).length} / {todayTasks.length}
+                  </span>
+                )}
+              </div>
+              {todayTasks.length > 0 && (
+                <ul className={styles.list}>
+                  {todayTasks.map((t) => (
+                    <li key={t.id} className={styles.taskLi}>
+                      <button
+                        type="button"
+                        role="checkbox"
+                        aria-checked={Boolean(t.done)}
+                        className={`${styles.item} ${styles.itemRow} ${t.done ? styles.itemDone : ""}`}
+                        onClick={() =>
+                          changeTask(todayKey, { action: "done", id: t.id, done: !t.done })
+                        }
+                      >
+                        <span
+                          className={`${styles.checkbox} ${t.done ? styles.checkboxDone : ""}`}
+                          aria-hidden="true"
+                        />
+                        <span className={styles.timeTag}>{t.time || ""}</span>
+                        <span className={styles.itemText}>
+                          {t.text}
+                          {t.from && (
+                            <span className={styles.fromTag}>from {shortDay(t.from, todayKey)}</span>
+                          )}
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        className={styles.taskDelete}
+                        aria-label={`Delete ${t.text}`}
+                        onClick={() => changeTask(todayKey, { action: "remove", id: t.id })}
+                      >
+                        ✕
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <TaskComposer onAdd={addTask} />
+              {tomorrowTasks.length > 0 && (
+                <div className={styles.tomorrowList}>
+                  <p className={styles.tomorrowLabel}>✦ waiting for tomorrow</p>
+                  <ul>
+                    {tomorrowTasks.map((t) => (
+                      <li key={t.id}>
+                        <span>
+                          {t.time ? `${t.time} · ` : ""}
+                          {t.text}
+                        </span>
+                        <button
+                          type="button"
+                          aria-label={`Remove ${t.text}`}
+                          onClick={() => changeTask(tomorrowKey, { action: "remove", id: t.id })}
+                        >
+                          ✕
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </section>
+          </>
         )}
 
         {!editing && day.sections.map((section) => {

@@ -6,6 +6,7 @@
 //   {
 //     "days":  { "2026-12-02": ["item-id", ...] },
 //     "notes": { "2026-12-03": { "outfit": "black knit + wide-leg jeans" } },
+//     "tasks": { "2026-12-18": [{ "id", "text", "time"?, "done"?, "from"? }] },
 //     "updated": "<iso time>"
 //   }
 //
@@ -21,6 +22,7 @@ const TOKEN_KEY = "fp_gist_token";
 const GIST_ID_KEY = "fp_gist_id";
 const PENDING_KEY = "fp_schedule_pending";
 const NOTES_KEY = "fp_schedule_notes";
+const TASKS_KEY = "fp_schedule_tasks";
 const FILE_NAME = "fp-schedule.json";
 const ROUTINE_FILE = "fp-routine.json";
 const ROUTINE_KEY = "fp_routine";
@@ -107,6 +109,74 @@ export function queueNote(day, key, value) {
   savePending([...loadPending(), { kind: "note", day, key, value }]);
 }
 
+// One-off tasks: { action: "add", task } | { action: "done", id, done }
+// | { action: "remove", id } | { action: "move", id, to }
+export function queueTask(day, change) {
+  savePending([...loadPending(), { kind: "task", day, ...change }]);
+}
+
+// ── One-off tasks, kept per date ──────────────────────────────────────
+
+export function newTaskId() {
+  return `t-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+}
+
+export function loadTasks() {
+  try {
+    const tasks = JSON.parse(read(TASKS_KEY) || "{}");
+    return tasks && typeof tasks === "object" ? tasks : {};
+  } catch {
+    return {};
+  }
+}
+
+export function saveTasks(tasks) {
+  write(TASKS_KEY, JSON.stringify(pruneTasks(tasks)));
+}
+
+export function applyTaskChange(tasks, day, change) {
+  const next = { ...tasks };
+  const list = [...(next[day] || [])];
+  if (change.action === "add") {
+    next[day] = [...list.filter((t) => t.id !== change.task.id), change.task];
+  } else if (change.action === "done") {
+    next[day] = list.map((t) => (t.id === change.id ? { ...t, done: change.done } : t));
+  } else if (change.action === "remove") {
+    next[day] = list.filter((t) => t.id !== change.id);
+  } else if (change.action === "move") {
+    const task = list.find((t) => t.id === change.id);
+    next[day] = list.filter((t) => t.id !== change.id);
+    if (task) {
+      const moved = { ...task, done: false, from: task.from || day };
+      next[change.to] = [...(next[change.to] || []).filter((t) => t.id !== task.id), moved];
+    }
+  }
+  for (const key of [day, change.to]) {
+    if (key && next[key] && next[key].length === 0) delete next[key];
+  }
+  return next;
+}
+
+// Finished tasks are dropped once they're a week old; unfinished ones stay
+// until you keep them or let them go.
+function pruneTasks(tasks) {
+  const cutoffKey = cutoffDayKey();
+  const kept = {};
+  for (const [day, list] of Object.entries(tasks)) {
+    if (!Array.isArray(list)) continue;
+    const keep = day >= cutoffKey ? list : list.filter((t) => !t.done);
+    if (keep.length) kept[day] = keep;
+  }
+  return kept;
+}
+
+// Replay queued task changes on top of tasks from the gist.
+export function tasksWithPending(tasks) {
+  return loadPending()
+    .filter((op) => op.kind === "task")
+    .reduce((acc, op) => applyTaskChange(acc, op.day, op), tasks);
+}
+
 // ── Notes (e.g. tomorrow's outfit), kept per date on this device ─────
 
 export function loadNotes() {
@@ -136,12 +206,15 @@ export function setNote(notes, day, key, value) {
   return next;
 }
 
-function applyOps(days, notes, ops) {
+function applyOps(days, notes, ops, tasks = {}) {
   const nextDays = { ...days };
   let nextNotes = { ...notes };
+  let nextTasks = { ...tasks };
   for (const op of ops) {
     if (op.kind === "note") {
       nextNotes = setNote(nextNotes, op.day, op.key, op.value);
+    } else if (op.kind === "task") {
+      nextTasks = applyTaskChange(nextTasks, op.day, op);
     } else {
       const set = new Set(nextDays[op.day] || []);
       if (op.checked) set.add(op.id);
@@ -149,7 +222,7 @@ function applyOps(days, notes, ops) {
       nextDays[op.day] = [...set];
     }
   }
-  return { days: nextDays, notes: nextNotes };
+  return { days: nextDays, notes: nextNotes, tasks: nextTasks };
 }
 
 export function hasPending() {
@@ -161,7 +234,7 @@ export function hasPending() {
 export function withPending(day, ids) {
   const set = new Set(ids);
   for (const op of loadPending()) {
-    if (op.day !== day || op.kind === "note") continue;
+    if (op.day !== day || op.kind) continue; // checkmarks only
     if (op.checked) set.add(op.id);
     else set.delete(op.id);
   }
@@ -218,16 +291,17 @@ function parseRoutine(gist) {
 
 function parseFile(gist) {
   const file = gist?.files?.[FILE_NAME];
-  if (!file) return { days: {}, notes: {} };
+  if (!file) return { days: {}, notes: {}, tasks: {} };
   try {
     const data = JSON.parse(file.content || "{}");
     const isObj = (v) => v && typeof v === "object";
     return {
       days: isObj(data.days) ? data.days : {},
       notes: isObj(data.notes) ? data.notes : {},
+      tasks: isObj(data.tasks) ? data.tasks : {},
     };
   } catch {
-    return { days: {}, notes: {} };
+    return { days: {}, notes: {}, tasks: {} };
   }
 }
 
@@ -264,15 +338,19 @@ async function findOrCreateGist(token) {
   return created;
 }
 
-function pruneDays(days, todayKey) {
-  // Works for both checkmarks and notes: drops dates older than KEEP_DAYS,
-  // keeps today and anything in the future (like tomorrow's outfit).
+function cutoffDayKey() {
   const cutoff = new Date();
   cutoff.setDate(cutoff.getDate() - KEEP_DAYS);
   const y = cutoff.getFullYear();
   const m = String(cutoff.getMonth() + 1).padStart(2, "0");
   const d = String(cutoff.getDate()).padStart(2, "0");
-  const cutoffKey = `${y}-${m}-${d}`;
+  return `${y}-${m}-${d}`;
+}
+
+function pruneDays(days, todayKey) {
+  // Works for both checkmarks and notes: drops dates older than KEEP_DAYS,
+  // keeps today and anything in the future (like tomorrow's outfit).
+  const cutoffKey = cutoffDayKey();
   const kept = {};
   for (const [day, ids] of Object.entries(days)) {
     if (day >= cutoffKey || day === todayKey) kept[day] = ids;
@@ -294,18 +372,29 @@ export async function sync(todayKey) {
   const localRoutine = pushRoutine ? loadRoutineCache() : null;
 
   if (pending.length === 0 && !pushRoutine) {
-    return { ids: remote.days[todayKey] || [], notes: remote.notes, routine: parseRoutine(gist) };
+    return {
+      ids: remote.days[todayKey] || [],
+      notes: remote.notes,
+      tasks: remote.tasks,
+      routine: parseRoutine(gist),
+    };
   }
 
   const files = {};
   let days = remote.days;
   let notes = remote.notes;
+  let tasks = remote.tasks;
   if (pending.length) {
-    const merged = applyOps(remote.days, remote.notes, pending);
+    const merged = applyOps(remote.days, remote.notes, pending, remote.tasks);
     days = pruneDays(merged.days, todayKey);
     notes = pruneDays(merged.notes, todayKey);
+    tasks = pruneTasks(merged.tasks);
     files[FILE_NAME] = {
-      content: JSON.stringify({ days, notes, updated: new Date().toISOString() }, null, 2),
+      content: JSON.stringify(
+        { days, notes, tasks, updated: new Date().toISOString() },
+        null,
+        2
+      ),
     };
   }
   if (pushRoutine && localRoutine) {
@@ -322,6 +411,7 @@ export async function sync(todayKey) {
   return {
     ids: days[todayKey] || [],
     notes,
+    tasks,
     routine: localRoutine || parseRoutine(gist),
   };
 }
