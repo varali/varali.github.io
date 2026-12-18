@@ -92,7 +92,7 @@ export default function RoutineEditor({ dayLabel, sections, otherDays, onSave, o
                 <input
                   className={styles.time}
                   value={item.time || ""}
-                  placeholder="time"
+                  placeholder="14:00"
                   aria-label="Time"
                   onChange={(e) => updateItem(si, ii, { time: e.target.value })}
                 />

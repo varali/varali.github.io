@@ -3,7 +3,14 @@ import { Link } from "react-router-dom";
 import { DAYS, buildWeek, normalizeRoutine, emptyRoutine } from "../data/schedule";
 import * as gistSync from "../utils/scheduleSync";
 import RoutineEditor from "../components/RoutineEditor";
-import { dayTimes, quoteFor, minutesNow, workdayNudges } from "../utils/workday";
+import {
+  dayTimes,
+  quoteFor,
+  minutesNow,
+  workdayNudges,
+  formatMinutes,
+  formatTaskTime,
+} from "../utils/workday";
 import styles from "./Schedule.module.css";
 
 const KEY_PREFIX = "fp_schedule_";
@@ -136,7 +143,7 @@ function TaskComposer({ onAdd }) {
         className={styles.composerTime}
         value={time}
         onChange={(e) => setTime(e.target.value)}
-        placeholder="time"
+        placeholder="14:00"
         aria-label="Task time (optional)"
       />
       <input
@@ -485,6 +492,19 @@ export default function Schedule({ onLogout }) {
   const upNextId = upNext && todayTimes.get(upNext.id) - nowMin <= 120 ? upNext.id : null;
   const todaysQuote = quoteFor(routine?.quotes, todayKey);
 
+  // Times are shown 24-hour. The routine may store "1:00"; the day's order
+  // says whether that's 01:00 or 13:00.
+  const viewTimes = useMemo(() => dayTimes(day.sections), [day]);
+  const showTime = (item) =>
+    viewTimes.has(item.id) ? formatMinutes(viewTimes.get(item.id)) : item.time || "";
+  const editorSections = (routine?.days?.[day.key]?.sections || []).map((s, si) => ({
+    ...s,
+    items: s.items.map((it, ii) => {
+      const id = day.sections[si]?.items[ii]?.id;
+      return id && viewTimes.has(id) ? { ...it, time: formatMinutes(viewTimes.get(id)) } : it;
+    }),
+  }));
+
   function renderRow(item, key = item.id) {
     const isDone = checked.has(item.id);
     return (
@@ -500,7 +520,7 @@ export default function Schedule({ onLogout }) {
             className={`${styles.checkbox} ${isDone ? styles.checkboxDone : ""}`}
             aria-hidden="true"
           />
-          <span className={styles.timeTag}>{item.time || ""}</span>
+          <span className={styles.timeTag}>{showTime(item)}</span>
           <span className={styles.itemText}>
             {item.text}
             {item.id === upNextId && <span className={styles.upNext}>up next</span>}
@@ -733,7 +753,7 @@ export default function Schedule({ onLogout }) {
           <RoutineEditor
             key={day.key}
             dayLabel={day.label}
-            sections={routine.days[day.key].sections}
+            sections={editorSections}
             otherDays={DAYS.filter((d) => d.key !== day.key)}
             onSave={(sections, copyTo) => saveDay(day.key, sections, copyTo)}
             onCancel={() => setEditing(false)}
@@ -752,7 +772,7 @@ export default function Schedule({ onLogout }) {
                 <ul className={styles.list}>
                   {leftovers.map((t) => (
                     <li key={t.id} className={`${styles.item} ${styles.leftoverRow}`}>
-                      <span className={styles.timeTag}>{t.time || ""}</span>
+                      <span className={styles.timeTag}>{formatTaskTime(t.time)}</span>
                       <span className={styles.itemText}>
                         {t.text}
                         <span className={styles.fromTag}>from {shortDay(t.day, todayKey)}</span>
@@ -806,7 +826,7 @@ export default function Schedule({ onLogout }) {
                           className={`${styles.checkbox} ${t.done ? styles.checkboxDone : ""}`}
                           aria-hidden="true"
                         />
-                        <span className={styles.timeTag}>{t.time || ""}</span>
+                        <span className={styles.timeTag}>{formatTaskTime(t.time)}</span>
                         <span className={styles.itemText}>
                           {t.text}
                           {t.from && (
@@ -834,7 +854,7 @@ export default function Schedule({ onLogout }) {
                     {tomorrowTasks.map((t) => (
                       <li key={t.id}>
                         <span>
-                          {t.time ? `${t.time} · ` : ""}
+                          {t.time ? `${formatTaskTime(t.time)} · ` : ""}
                           {t.text}
                         </span>
                         <button
@@ -953,7 +973,7 @@ export default function Schedule({ onLogout }) {
                     if (isPeeking) {
                       return (
                         <li key={item.id} className={`${styles.item} ${styles.itemPeek}`}>
-                          <span className={styles.timeTag}>{item.time || ""}</span>
+                          <span className={styles.timeTag}>{showTime(item)}</span>
                           <span className={styles.itemText}>{item.text}</span>
                         </li>
                       );

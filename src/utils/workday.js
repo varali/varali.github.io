@@ -62,10 +62,18 @@ export function taskMinutes(time) {
   return hour * 60 + clock.m;
 }
 
+// 24-hour, e.g. 07:30, 13:00
 export function formatMinutes(minutes) {
   const h = Math.floor(minutes / 60) % 24;
   const m = minutes % 60;
-  return `${h % 12 || 12}:${String(m).padStart(2, "0")}`;
+  return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
+}
+
+// A one-off task's time shown 24-hour; anything unreadable is shown as typed.
+export function formatTaskTime(time) {
+  if (!time) return "";
+  const minutes = taskMinutes(time);
+  return minutes == null ? time : formatMinutes(minutes);
 }
 
 // "(by lunch)", "(by dinner)", "(by 5:00)" in an item's text -> minutes.
