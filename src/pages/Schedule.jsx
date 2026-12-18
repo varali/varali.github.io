@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { DAYS, buildWeek, normalizeRoutine, emptyRoutine } from "../data/schedule";
 import * as gistSync from "../utils/scheduleSync";
 import RoutineEditor from "../components/RoutineEditor";
+import { dayTimes, quoteFor, minutesNow, workdayNudges } from "../utils/workday";
 import styles from "./Schedule.module.css";
 
 const KEY_PREFIX = "fp_schedule_";
@@ -175,6 +176,8 @@ export default function Schedule({ onLogout }) {
   const [openOverrides, setOpenOverrides] = useState({});
   const [notes, setNotes] = useState(() => gistSync.loadNotes());
   const [tasks, setTasks] = useState(() => gistSync.loadTasks());
+  const [nowMin, setNowMin] = useState(() => minutesNow());
+  const [quotesDraft, setQuotesDraft] = useState(null); // null = not editing
   const [routine, setRoutine] = useState(() => normalizeRoutine(gistSync.loadRoutineCache()));
   const [editing, setEditing] = useState(false);
   const [importMessage, setImportMessage] = useState("");
@@ -250,6 +253,7 @@ export default function Schedule({ onLogout }) {
   // comes back into view, plus every couple of minutes while it's open.
   useEffect(() => {
     const check = () => {
+      setNowMin(minutesNow());
       const now = dateKey();
       if (todayRef.current !== now) {
         todayRef.current = now;
@@ -451,6 +455,75 @@ export default function Schedule({ onLogout }) {
   const isPeeking = peekIndex !== null && peekIndex !== todayIndex;
   const day = isPeeking ? week[peekIndex] : today;
   const routineNotes = routine?.notes;
+
+  // ── Workday card (Work section, today only) ──
+  const todayItems = today.sections.flatMap((s) => s.items);
+  const todayTimes = useMemo(() => dayTimes(today.sections), [today]);
+  const anchorTime = (re) => {
+    const hit = todayItems.find((i) => re.test(i.text) && todayTimes.has(i.id));
+    return hit ? todayTimes.get(hit.id) : undefined;
+  };
+  const anchors = { lunch: anchorTime(/lunch/i), dinner: anchorTime(/dinner/i) };
+  const workIndex = today.sections.findIndex((s) => /work/i.test(s.title));
+  const getAhead =
+    workIndex === -1
+      ? []
+      : today.sections
+          .filter((_, i) => i !== workIndex)
+          .flatMap((s) => s.items)
+          .filter((i) => i.early);
+  const nudges = workdayNudges({
+    now: nowMin,
+    items: todayItems,
+    times: todayTimes,
+    checked,
+    anchors,
+  });
+  const upNext = todayItems
+    .filter((i) => !checked.has(i.id) && todayTimes.has(i.id) && todayTimes.get(i.id) >= nowMin)
+    .sort((a, b) => todayTimes.get(a.id) - todayTimes.get(b.id))[0];
+  const upNextId = upNext && todayTimes.get(upNext.id) - nowMin <= 120 ? upNext.id : null;
+  const todaysQuote = quoteFor(routine?.quotes, todayKey);
+
+  function renderRow(item, key = item.id) {
+    const isDone = checked.has(item.id);
+    return (
+      <li key={key}>
+        <button
+          type="button"
+          role="checkbox"
+          aria-checked={isDone}
+          className={`${styles.item} ${styles.itemRow} ${isDone ? styles.itemDone : ""}`}
+          onClick={() => toggle(item.id)}
+        >
+          <span
+            className={`${styles.checkbox} ${isDone ? styles.checkboxDone : ""}`}
+            aria-hidden="true"
+          />
+          <span className={styles.timeTag}>{item.time || ""}</span>
+          <span className={styles.itemText}>
+            {item.text}
+            {item.id === upNextId && <span className={styles.upNext}>up next</span>}
+            {item.outfit === "wear" && todayOutfit && (
+              <span className={styles.outfitNote}>{todayOutfit}</span>
+            )}
+          </span>
+        </button>
+        {item.outfit === "plan" && (
+          <OutfitInput value={tomorrowOutfit} onSave={(value) => saveOutfit(item.id, value)} />
+        )}
+      </li>
+    );
+  }
+
+  function saveQuotes() {
+    const quotes = quotesDraft
+      .split("\n")
+      .map((q) => q.trim())
+      .filter(Boolean);
+    commitRoutine({ ...routine, quotes });
+    setQuotesDraft(null);
+  }
 
   const todayOutfit = gistSync.getNote(notes, todayKey, "outfit");
   const tomorrowOutfit = gistSync.getNote(notes, tomorrowKey, "outfit");
@@ -802,10 +875,81 @@ export default function Schedule({ onLogout }) {
                 </span>
               </button>
 
+              {open && !isPeeking && today.sections[workIndex] === section && (
+                <div className={styles.workCard}>
+                  {quotesDraft !== null ? (
+                    <div className={styles.quotesEditor}>
+                      <label className={styles.quotesLabel} htmlFor="quotes">
+                        your quotes, one per line. One shows each workday.
+                      </label>
+                      <textarea
+                        id="quotes"
+                        rows={6}
+                        value={quotesDraft}
+                        onChange={(e) => setQuotesDraft(e.target.value)}
+                        className={styles.quotesInput}
+                      />
+                      <div className={styles.syncForm}>
+                        <button type="button" className={styles.syncConnect} onClick={saveQuotes}>
+                          save
+                        </button>
+                        <button
+                          type="button"
+                          className={styles.inlineBtn}
+                          onClick={() => setQuotesDraft(null)}
+                        >
+                          cancel
+                        </button>
+                      </div>
+                    </div>
+                  ) : todaysQuote ? (
+                    <blockquote className={styles.workQuote}>
+                      <span className={styles.quoteText}>{todaysQuote}</span>
+                      <button
+                        type="button"
+                        className={styles.quoteEdit}
+                        onClick={() => setQuotesDraft((routine.quotes || []).join("\n"))}
+                      >
+                        edit quotes
+                      </button>
+                    </blockquote>
+                  ) : (
+                    <button
+                      type="button"
+                      className={styles.inlineBtn}
+                      onClick={() => setQuotesDraft("")}
+                    >
+                      + add some quotes for your workday
+                    </button>
+                  )}
+
+                  {nudges.length > 0 && (
+                    <ul className={styles.nudges} aria-live="polite">
+                      {nudges.map((n) => (
+                        <li key={n.key}>
+                          <span aria-hidden="true">{n.icon}</span> {n.text}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+
+                  {getAhead.length > 0 && (
+                    <div className={styles.getAhead}>
+                      <p className={styles.getAheadLabel}>
+                        ✦ knock out early ·{" "}
+                        {getAhead.filter((i) => checked.has(i.id)).length} / {getAhead.length}
+                      </p>
+                      <ul className={styles.list}>
+                        {getAhead.map((item) => renderRow(item, `early-${item.id}`))}
+                      </ul>
+                    </div>
+                  )}
+                </div>
+              )}
+
               {open && (
                 <ul className={styles.list}>
                   {section.items.map((item) => {
-                    const isDone = checked.has(item.id);
                     if (isPeeking) {
                       return (
                         <li key={item.id} className={`${styles.item} ${styles.itemPeek}`}>
@@ -814,39 +958,7 @@ export default function Schedule({ onLogout }) {
                         </li>
                       );
                     }
-                    return (
-                      <li key={item.id}>
-                        <button
-                          type="button"
-                          role="checkbox"
-                          aria-checked={isDone}
-                          className={`${styles.item} ${styles.itemRow} ${
-                            isDone ? styles.itemDone : ""
-                          }`}
-                          onClick={() => toggle(item.id)}
-                        >
-                          <span
-                            className={`${styles.checkbox} ${
-                              isDone ? styles.checkboxDone : ""
-                            }`}
-                            aria-hidden="true"
-                          />
-                          <span className={styles.timeTag}>{item.time || ""}</span>
-                          <span className={styles.itemText}>
-                            {item.text}
-                            {item.outfit === "wear" && todayOutfit && (
-                              <span className={styles.outfitNote}>{todayOutfit}</span>
-                            )}
-                          </span>
-                        </button>
-                        {item.outfit === "plan" && (
-                          <OutfitInput
-                            value={tomorrowOutfit}
-                            onSave={(value) => saveOutfit(item.id, value)}
-                          />
-                        )}
-                      </li>
-                    );
+                    return renderRow(item);
                   })}
                 </ul>
               )}

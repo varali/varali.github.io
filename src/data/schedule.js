@@ -12,11 +12,13 @@
 //       monday: { sections: [{ title, items: [{ text, time?, outfit? }] }] },
 //       ...
 //     },
-//     notes: { minimumDay, movementGoal, movementMenu: [] }
+//     notes: { minimumDay, movementGoal, movementMenu: [] },
+//     quotes: ["…", …]            // shown one a day in the Work section
 //   }
 //
 // outfit: "plan" shows a text box for tomorrow's outfit; "wear" shows what
-// was planned for today.
+// was planned for today. early: true means it can be knocked out during the
+// workday, so it also shows in the Work section's "get ahead" list.
 //
 // Item ids are generated from day + section + text, so checkmarks stay put as
 // long as the wording doesn't change.
@@ -35,7 +37,12 @@ export const DAYS = [
 export function emptyRoutine() {
   const days = {};
   for (const { key } of DAYS) days[key] = { sections: [] };
-  return { version: 1, days, notes: { minimumDay: "", movementGoal: "", movementMenu: [] } };
+  return {
+    version: 1,
+    days,
+    notes: { minimumDay: "", movementGoal: "", movementMenu: [] },
+    quotes: [],
+  };
 }
 
 const str = (v) => (typeof v === "string" ? v : "");
@@ -58,6 +65,7 @@ export function normalizeRoutine(data) {
             text: str(i.text),
             ...(str(i.time) ? { time: str(i.time) } : {}),
             ...(i.outfit === "plan" || i.outfit === "wear" ? { outfit: i.outfit } : {}),
+            ...(i.early === true ? { early: true } : {}),
           })),
       }));
   }
@@ -67,6 +75,9 @@ export function normalizeRoutine(data) {
     movementGoal: str(notes.movementGoal),
     movementMenu: Array.isArray(notes.movementMenu) ? notes.movementMenu.map(str).filter(Boolean) : [],
   };
+  routine.quotes = Array.isArray(data.quotes)
+    ? data.quotes.map((q) => str(q).trim()).filter(Boolean)
+    : [];
   return routine;
 }
 

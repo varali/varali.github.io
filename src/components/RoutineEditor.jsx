@@ -43,10 +43,11 @@ export default function RoutineEditor({ dayLabel, sections, otherDays, onSave, o
         title: s.title.trim(),
         items: s.items
           .filter((it) => it.text.trim())
-          .map(({ text, time, outfit }) => ({
+          .map(({ text, time, outfit, early }) => ({
             text: text.trim(),
             ...(time && time.trim() ? { time: time.trim() } : {}),
             ...(outfit ? { outfit } : {}),
+            ...(early ? { early: true } : {}),
           })),
       }))
       .filter((s) => s.title || s.items.length);
@@ -57,7 +58,8 @@ export default function RoutineEditor({ dayLabel, sections, otherDays, onSave, o
     <div className={styles.editor}>
       <p className={styles.intro}>
         editing <em>{dayLabel}</em>. Leave an item&apos;s text empty to remove it.
-        Renaming an item clears today&apos;s checkmark on it.
+        Renaming an item clears today&apos;s checkmark on it. Tap 🌙 on an
+        evening item to show it in the workday &ldquo;get ahead&rdquo; list.
       </p>
 
       {draft.map((section, si) => (
@@ -102,6 +104,16 @@ export default function RoutineEditor({ dayLabel, sections, otherDays, onSave, o
                   onChange={(e) => updateItem(si, ii, { text: e.target.value })}
                 />
                 <div className={styles.tools}>
+                  <button
+                    type="button"
+                    aria-label="Can do early"
+                    aria-pressed={Boolean(item.early)}
+                    title="can do early (shows in the workday get-ahead list)"
+                    className={item.early ? styles.earlyOn : styles.earlyOff}
+                    onClick={() => updateItem(si, ii, { early: !item.early })}
+                  >
+                    🌙
+                  </button>
                   <button
                     type="button"
                     aria-label="Move item up"

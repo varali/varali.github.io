@@ -210,3 +210,14 @@
     font-size: 1.2rem;
   }
 }
+
+.tools .earlyOff {
+  filter: grayscale(1);
+  opacity: 0.35;
+}
+
+.tools .earlyOn {
+  opacity: 1;
+  border-color: var(--color-purple--soft);
+  background-color: rgba(140, 122, 160, 0.18);
+}
