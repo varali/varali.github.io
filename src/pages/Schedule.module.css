@@ -926,3 +926,17 @@
     width: calc(100% - var(--indent) - 0.8rem);
   }
 }
+
+.quoteAuthor {
+  display: block;
+  margin-top: 0.6rem;
+  font-family: var(--font-mono);
+  font-size: 1.05rem;
+  font-style: normal;
+  letter-spacing: 0.12em;
+  color: var(--color-purple--soft);
+}
+
+.quoteAuthor::before {
+  content: "— ";
+}

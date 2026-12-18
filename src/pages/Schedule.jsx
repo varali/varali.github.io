@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { DAYS, buildWeek, normalizeRoutine, emptyRoutine } from "../data/schedule";
 import * as gistSync from "../utils/scheduleSync";
 import RoutineEditor from "../components/RoutineEditor";
+import { STOIC_QUOTES } from "../data/quotes";
 import {
   dayTimes,
   quoteFor,
@@ -115,6 +116,12 @@ function OutfitInput({ value, onSave }) {
       }}
     />
   );
+}
+
+// "Some quote. -Seneca" -> ["Some quote.", "Seneca"]
+function splitQuote(quote) {
+  const m = String(quote || "").match(/^(.*?)\s+[-–—]\s*([^-–—]{2,40})$/);
+  return m ? [m[1], m[2].trim()] : [quote || "", ""];
 }
 
 function shortDay(key, todayKey) {
@@ -515,7 +522,9 @@ export default function Schedule({ onLogout }) {
     .filter((i) => !checked.has(i.id) && todayTimes.has(i.id) && todayTimes.get(i.id) >= nowMin)
     .sort((a, b) => todayTimes.get(a.id) - todayTimes.get(b.id))[0];
   const upNextId = upNext && todayTimes.get(upNext.id) - nowMin <= 120 ? upNext.id : null;
-  const todaysQuote = quoteFor(routine?.quotes, todayKey);
+  // Your own quotes if you've set some, otherwise the homepage's.
+  const quoteList = routine?.quotes?.length ? routine.quotes : STOIC_QUOTES;
+  const [quoteText, quoteAuthor] = splitQuote(quoteFor(quoteList, todayKey));
 
   // Times are shown 24-hour. The routine may store "1:00"; the day's order
   // says whether that's 01:00 or 13:00.
@@ -925,7 +934,9 @@ export default function Schedule({ onLogout }) {
                   {quotesDraft !== null ? (
                     <div className={styles.quotesEditor}>
                       <label className={styles.quotesLabel} htmlFor="quotes">
-                        your quotes, one per line. One shows each workday.
+                        your quotes, one per line (add &ldquo; -Author&rdquo; at the end
+                        if you like). One shows each workday. Clear the box to go back to
+                        the homepage quotes.
                       </label>
                       <textarea
                         id="quotes"
@@ -947,25 +958,18 @@ export default function Schedule({ onLogout }) {
                         </button>
                       </div>
                     </div>
-                  ) : todaysQuote ? (
+                  ) : (
                     <blockquote className={styles.workQuote}>
-                      <span className={styles.quoteText}>{todaysQuote}</span>
+                      <span className={styles.quoteText}>{quoteText}</span>
+                      {quoteAuthor && <cite className={styles.quoteAuthor}>{quoteAuthor}</cite>}
                       <button
                         type="button"
                         className={styles.quoteEdit}
-                        onClick={() => setQuotesDraft((routine.quotes || []).join("\n"))}
+                        onClick={() => setQuotesDraft(quoteList.join("\n"))}
                       >
                         edit quotes
                       </button>
                     </blockquote>
-                  ) : (
-                    <button
-                      type="button"
-                      className={styles.inlineBtn}
-                      onClick={() => setQuotesDraft("")}
-                    >
-                      + add some quotes for your workday
-                    </button>
                   )}
 
                   {nudges.length > 0 && (
