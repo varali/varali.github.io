@@ -191,6 +191,24 @@ export default function Schedule({ onLogout }) {
   const [notes, setNotes] = useState(() => gistSync.loadNotes());
   const [tasks, setTasks] = useState(() => gistSync.loadTasks());
   const [nowMin, setNowMin] = useState(() => minutesNow());
+  // "knock out early" list folded away? Remembered on this device.
+  const [getAheadHidden, setGetAheadHidden] = useState(() => {
+    try {
+      return localStorage.getItem("fp_get_ahead_hidden") === "1";
+    } catch {
+      return false;
+    }
+  });
+  function toggleGetAhead() {
+    setGetAheadHidden((hidden) => {
+      try {
+        localStorage.setItem("fp_get_ahead_hidden", hidden ? "0" : "1");
+      } catch {
+        // not remembered; fine
+      }
+      return !hidden;
+    });
+  }
   const [routine, setRoutine] = useState(() => normalizeRoutine(gistSync.loadRoutineCache()));
   const [editing, setEditing] = useState(false);
   const [importMessage, setImportMessage] = useState("");
@@ -939,13 +957,26 @@ export default function Schedule({ onLogout }) {
 
                   {getAhead.length > 0 && (
                     <div className={styles.getAhead}>
-                      <p className={styles.getAheadLabel}>
-                        ✦ knock out early ·{" "}
-                        {getAhead.filter((i) => checked.has(i.id)).length} / {getAhead.length}
-                      </p>
-                      <ul className={styles.list}>
-                        {getAhead.map((item) => renderRow(item, `early-${item.id}`))}
-                      </ul>
+                      <div className={styles.getAheadHeader}>
+                        <p className={styles.getAheadLabel}>
+                          ✦ knock out early ·{" "}
+                          {getAhead.filter((i) => checked.has(i.id)).length} / {getAhead.length}
+                        </p>
+                        <button
+                          type="button"
+                          className={styles.getAheadToggle}
+                          onClick={toggleGetAhead}
+                          aria-expanded={!getAheadHidden}
+                          aria-label={getAheadHidden ? "Show knock out early list" : "Hide knock out early list"}
+                        >
+                          {getAheadHidden ? "+" : "−"}
+                        </button>
+                      </div>
+                      {!getAheadHidden && (
+                        <ul className={styles.list}>
+                          {getAhead.map((item) => renderRow(item, `early-${item.id}`))}
+                        </ul>
+                      )}
                     </div>
                   )}
                 </div>

@@ -889,3 +889,36 @@
 .quoteAuthor::before {
   content: "— ";
 }
+
+.getAheadHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.getAheadHeader .getAheadLabel {
+  margin-bottom: 0;
+}
+
+.getAhead ul {
+  margin-top: 0.6rem;
+}
+
+.getAheadToggle {
+  width: 2.8rem;
+  height: 2.8rem;
+  flex-shrink: 0;
+  font-family: var(--font-mono);
+  font-size: 1.5rem;
+  line-height: 1;
+  color: var(--color-purple--soft);
+  background: none;
+  border: 1px solid var(--color-border);
+  cursor: pointer;
+}
+
+.getAheadToggle:hover {
+  color: var(--color-text--primary);
+  border-color: var(--color-purple--soft);
+}
