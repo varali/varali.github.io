@@ -922,3 +922,11 @@
   color: var(--color-text--primary);
   border-color: var(--color-purple--soft);
 }
+
+/* quote stays visible when the Work section is folded */
+.workQuoteFolded {
+  margin: 0.2rem 0 1.4rem;
+  padding: 1rem 1.4rem;
+  border-left: 2px solid var(--color-purple--soft);
+  font-size: 1.6rem;
+}

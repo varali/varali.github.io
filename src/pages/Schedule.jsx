@@ -938,6 +938,13 @@ export default function Schedule({ onLogout }) {
                 </span>
               </button>
 
+              {!open && !isPeeking && today.sections[workIndex] === section && (
+                <blockquote className={`${styles.workQuote} ${styles.workQuoteFolded}`}>
+                  <span className={styles.quoteText}>{quoteText}</span>
+                  {quoteAuthor && <cite className={styles.quoteAuthor}>{quoteAuthor}</cite>}
+                </blockquote>
+              )}
+
               {open && !isPeeking && today.sections[workIndex] === section && (
                 <div className={styles.workCard}>
                   <blockquote className={styles.workQuote}>
